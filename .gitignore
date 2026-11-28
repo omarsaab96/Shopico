@@ -31,6 +31,7 @@ yarn-error.*
 
 # Environment files
 backend/.env
+backend/backups/
 admin/.env
 mobile/.env
 .env*.local

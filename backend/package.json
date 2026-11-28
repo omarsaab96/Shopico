@@ -8,6 +8,8 @@
     "start": "node dist/server.js",
     "test": "vitest run",
     "seed": "ts-node-dev --transpile-only src/seed/seed.ts",
+    "variants:preview": "ts-node src/scripts/imagesToVariants.ts",
+    "variants:migrate": "ts-node src/scripts/imagesToVariants.ts --apply",
     "permissions:audit": "ts-node src/scripts/fixUserPermissions.ts",
     "permissions:fix": "ts-node src/scripts/fixUserPermissions.ts --apply"
   },
