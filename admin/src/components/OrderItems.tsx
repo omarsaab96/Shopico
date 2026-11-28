@@ -82,10 +82,11 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
         <tbody>{order.items.map((item, index) => {
           const remaining = item.quantity - (item.refundedQuantity || 0);
           const label = variantLabel(item);
-          const image = itemVariant(item)?.images?.[0]?.url;
+          const image = itemVariant(item)?.images?.[0]?.url
+            || (typeof item.product === "object" ? item.product?.images?.[0]?.url : undefined);
           return <tr key={index}>
             <td><div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {image && <img src={image} alt={label} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />}
+              {image && <img src={image} alt={label || name(item.product)} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />}
               <div>{name(item.product)}{label && <div className="muted">{label}</div>}</div>
             </div></td><td>{formatMoney(item.price)} / 1 {unitLabel(item, lang === "ar")}</td><td>{remaining} / {item.quantity} {unitLabel(item, lang === "ar")}</td>
             <td>{item.refundedQuantity || 0} {unitLabel(item, lang === "ar")}</td><td>{formatMoney(item.price * remaining)}</td>
