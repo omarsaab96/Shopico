@@ -601,12 +601,12 @@ export default function OrderDetail() {
                 <Text style={[styles.sectionTitle, { color: palette.accent }]}>{orderItems.length}</Text>
               </View>
               {orderItems.map((item: any, index: number) => {
-                const itemImages = Array.isArray(item?.images)
-                  ? item.images
-                  : Array.isArray(item?.product?.images)
-                    ? item.product.images
-                    : [];
-                const imageUrl = itemImages[0]?.url;
+                const variant = item?.variantId && Array.isArray(item?.product?.variants)
+                  ? item.product.variants.find((option: any) => option._id === item.variantId)
+                  : undefined;
+                const imageUrl = variant?.images?.[0]?.url
+                  || item?.images?.[0]?.url
+                  || item?.product?.images?.[0]?.url;
                 return (
                   <View key={getOrderItemKey(item, index)} style={[styles.itemRow, index === orderItems.length - 1 && { borderBottomWidth: 0 }]}>
                     <View style={styles.itemInfo}>
