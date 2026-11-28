@@ -49,7 +49,11 @@ const CartItemRow = memo(function CartItemRow({ item, currency: selectedCurrency
   const { t, isRTL } = useI18n();
   const styles = useMemo(() => createStyles(palette, isRTL, isDark), [palette, isRTL, isDark]);
   return (
-    <View style={[styles.cartItem, item.unavailable && styles.cartItemUnavailable]}>
+    <Pressable
+      onPress={() => router.push({ pathname: "/products/[id]", params: { id: item.productId, ...(item.variantId ? { variantId: item.variantId } : {}) } })}
+      accessibilityRole="link"
+      accessibilityLabel={item.name}
+      style={[styles.cartItem, item.unavailable && styles.cartItemUnavailable]}>
 
       {item.image ? (<View style={styles.itemImageWrap}>
         <Image source={{ uri: item.image }} style={styles.itemImage} />
@@ -75,22 +79,28 @@ const CartItemRow = memo(function CartItemRow({ item, currency: selectedCurrency
         </View>
 
         <View style={styles.itemRow}>
-          <View style={item.unavailable ? styles.itemActions : undefined}>
-            {item.unavailable && <TouchableOpacity onPress={() => onRemove(item.productId, item.variantId)} style={styles.removeFromCartBtn}>
-              {/* <MaterialIcons name="delete" size={20} color="#000" /> */}
-              <FontAwesome name="trash-o" size={22} color={palette.text} />
-            </TouchableOpacity>}
+          <View style={styles.itemRow}>
+            <Pressable onPress={event => event.stopPropagation()} style={item.unavailable ? styles.itemActions : undefined}>
+              {item.unavailable && <TouchableOpacity onPress={() => onRemove(item.productId, item.variantId)} style={styles.removeFromCartBtn}>
+                {/* <MaterialIcons name="delete" size={20} color="#000" /> */}
+                <FontAwesome name="trash-o" size={22} color={palette.text} />
+              </TouchableOpacity>}
 
-            {!item.unavailable ? (
-              <QuantityControl pill incart inspans quantity={item.quantity} product={item}
-                onChange={quantity => quantity === 0
-                  ? onRemove(item.productId, item.variantId)
-                  : onSetQuantity(item.productId, quantity, item.variantId)} />
-            ) : (
-              <TouchableOpacity style={styles.replaceBtn} onPress={() => router.replace("/(tabs)/store")}>
-                <Text weight="bold" style={styles.replaceBtnText}>{t("replace") ?? "Replace"}</Text>
+              {!item.unavailable &&
+                <QuantityControl pill incart inspans quantity={item.quantity} product={item}
+                  onChange={quantity => quantity === 0
+                    ? onRemove(item.productId, item.variantId)
+                    : onSetQuantity(item.productId, quantity, item.variantId)} />
+              }
+            </Pressable>
+
+            {item.unavailable &&
+              <TouchableOpacity style={styles.itemActions} onPress={() => router.replace("/(tabs)/store")}>
+                {/* <FontAwesome name="refresh-o" size={22} color={palette.text} /> */}
+                <MaterialIcons name="find-replace" size={22} color={palette.text} />
               </TouchableOpacity>
-            )}
+            }
+
           </View>
 
           {!item.unavailable && (
@@ -105,11 +115,11 @@ const CartItemRow = memo(function CartItemRow({ item, currency: selectedCurrency
               <Money style={styles.newItemPrice} amount={roundAmount(item.price * item.quantity)} currency={selectedCurrency} />
             </View>
           )}
-          {item.variantAttributes && Object.keys(item.variantAttributes).length > 0 ? (
+          {/* {item.variantAttributes && Object.keys(item.variantAttributes).length > 0 ? (
             <Text style={styles.muted}>
               {Object.entries(item.variantAttributes).map(([key, value]) => `${key}: ${value}`).join(" / ")}
             </Text>
-          ) : null}
+          ) : null} */}
           {item.unavailable &&
             <Text style={styles.unavailableText}>
               {t("cartItemUnavailable") ?? "This item is no longer available."}
@@ -117,7 +127,7 @@ const CartItemRow = memo(function CartItemRow({ item, currency: selectedCurrency
           }
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 });
 

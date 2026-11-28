@@ -1,7 +1,7 @@
 import { unitLabel } from "../utils/productUnits";
 import { useEffect, useState } from "react";
 import Card from "./Card";
-import type { Currency, Order, Product } from "../types/api";
+import type { Currency, Order, OrderItem, Product } from "../types/api";
 import { fetchOrderById, previewOrderItemRefund, refundOrderItem, type ItemRefundPreview } from "../api/client";
 import { useI18n } from "../context/I18nContext";
 
@@ -33,6 +33,16 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
     return () => { cancelled = true; clearInterval(timer); };
   }, [hasPendingRefund, busy, order._id, onChange]);
   const name = (product: Product | string | null | undefined) => typeof product === "object" ? product?.name || t("orders.unknownProduct") : product || t("orders.unknownProduct");
+  const itemVariant = (item: OrderItem) => typeof item.product === "object"
+    ? item.product?.variants?.find(variant => variant._id === item.variantId)
+    : undefined;
+  const variantLabel = (item: OrderItem) => {
+    const variant = itemVariant(item);
+    const attributes = Object.keys(item.variantAttributes || {}).length ? item.variantAttributes : variant?.attributes;
+    return Object.entries(attributes || {}).map(([key, value]) => `${key}: ${value}`).join(" / ")
+      || variant?.sku || variant?.barcode || item.variantId || "";
+  };
+  const itemName = (item: OrderItem) => [name(item.product), variantLabel(item)].filter(Boolean).join(" — ");
   const eligible = canRefund && ["PENDING", "PROCESSING"].includes(order.status);
   const selectedItem = editor ? order.items[editor.itemIndex] : null;
   const rawMoney = (amount: number, currency?: Currency | string) => `${amount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${currencySymbol(currency)}`;
@@ -71,8 +81,13 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
         <thead><tr><th>{t("name")}</th><th>{t("price")}</th><th>{t("orders.remainingOriginalQuantity")}</th><th>{t("orders.refundedQuantity")}</th><th>{t("total")}</th>{eligible && <th />}</tr></thead>
         <tbody>{order.items.map((item, index) => {
           const remaining = item.quantity - (item.refundedQuantity || 0);
+          const label = variantLabel(item);
+          const image = itemVariant(item)?.images?.[0]?.url;
           return <tr key={index}>
-            <td>{name(item.product)}</td><td>{formatMoney(item.price)} / 1 {unitLabel(item, lang === "ar")}</td><td>{remaining} / {item.quantity} {unitLabel(item, lang === "ar")}</td>
+            <td><div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {image && <img src={image} alt={label} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />}
+              <div>{name(item.product)}{label && <div className="muted">{label}</div>}</div>
+            </div></td><td>{formatMoney(item.price)} / 1 {unitLabel(item, lang === "ar")}</td><td>{remaining} / {item.quantity} {unitLabel(item, lang === "ar")}</td>
             <td>{item.refundedQuantity || 0} {unitLabel(item, lang === "ar")}</td><td>{formatMoney(item.price * remaining)}</td>
             {eligible && <td><button type="button" className="ghost-btn" disabled={busy || remaining <= 0} onClick={() => { setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() }); setPreview(null); setError(""); setSuccess(false); }}>{t("orders.refundItem")}</button></td>}
           </tr>;
@@ -81,7 +96,7 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
       {success && <p className="success" role="status">{t(order.refunds?.some(refund => refund.settlementStatus === "PENDING") ? "orders.refundPending" : "orders.refundSuccess")}</p>}
       {!success && order.refunds?.some(refund => refund.settlementStatus === "PENDING") && <p role="status">{t("orders.refundPending")}</p>}
       {editor && selectedItem && <div className="order-refund-editor">
-        <h4>{t("orders.refundItem")}: {name(selectedItem.product)}</h4>
+        <h4>{t("orders.refundItem")}: {itemName(selectedItem)}</h4>
         <p className="muted">{t("orders.refundExplanation")}</p>
         <label>{t("orders.refundQuantity")} ({unitLabel(selectedItem, lang === "ar")})<input type="number" min={1} max={selectedItem.quantity - (selectedItem.refundedQuantity || 0)} step={1} value={editor.quantity} disabled={busy} onChange={event => { setEditor({ ...editor, quantity: Number(event.target.value), requestId: crypto.randomUUID() }); setPreview(null); }} /></label>
         {preview && <div className="order-refund-preview">

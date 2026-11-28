@@ -14,9 +14,22 @@ import { useTheme } from "../../lib/theme";
 import { useI18n } from "../../lib/i18n";
 import { useCurrency } from "../../lib/currency";
 
+const sameImage = (a: any, b: any) => Boolean(
+  (a?.fileId && b?.fileId && a.fileId === b.fileId) || (a?.url && a.url === b?.url)
+);
+const productGallery = (product: any) => {
+  const images: any[] = [];
+  const publicVariants = (product?.variants || []).filter((v: any) => v.isPublic !== false);
+  for (const image of [...(product?.images || []), ...publicVariants.flatMap((v: any) => v.images || [])]) {
+    if (!images.some(existing => sameImage(existing, image))) images.push(image);
+  }
+  return images;
+};
+
 export default function ProductDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, variantId } = useLocalSearchParams<{ id: string; variantId?: string }>();
   const productId = Array.isArray(id) ? id[0] : id;
+  const requestedVariantId = Array.isArray(variantId) ? variantId[0] : variantId;
   const router = useRouter();
   const [product, setProduct] = useState<any>();
   const [loading, setLoading] = useState(true);
@@ -45,11 +58,13 @@ export default function ProductDetail() {
       setQuantityValid(true);
       setImageIndex(0);
       setFailedImages([]);
-      const first = (next.variants || []).find((v: any) => (v.isAvailable ?? next.isAvailable) !== false && v.isPublic !== false);
+      const first = (next.variants || []).find((v: any) => v._id === requestedVariantId && v.isPublic !== false)
+        || (next.variants || []).find((v: any) => (v.isAvailable ?? next.isAvailable) !== false && v.isPublic !== false);
       setSelectedVariantId(first?._id || "");
+      setImageIndex(Math.max(0, productGallery(next).findIndex(image => sameImage(image, first?.images?.[0]))));
     } catch { setError(true); }
     finally { setLoading(false); }
-  }, [productId]);
+  }, [productId, requestedVariantId]);
   useEffect(() => { void loadProduct(); }, [loadProduct]);
 
   const categories = (product?.categories || []).filter((category: any) => category?._id && category?.name);
@@ -59,13 +74,27 @@ export default function ProductDetail() {
   const promoPrice = variant?.promoPrice ?? product?.promoPrice;
   const price = Number((variant?.isPromoted ?? product?.isPromoted) && promoPrice !== undefined ? promoPrice : originalPrice);
   const discounted = price < originalPrice;
-  const images = (variant?.images?.length ? variant.images : product?.images) || [];
+  const images = productGallery(product);
   const imageUrl = images[imageIndex]?.url;
   const existing = items.find(item => item.productId === product?._id && (item.variantId || "") === selectedVariantId && (item.unit || "piece") === (product?.unit || "piece") && !item.unavailable);
   const quantity = existing?.quantity ?? selectedQuantity;
   const measured = product?.unit === "g" || product?.unit === "ml";
   const available = product?.isPublic !== false && (variant?.isAvailable ?? product?.isAvailable) !== false && (!variants.length || Boolean(variant));
   const total = roundAmount(price * quantity);
+  const selectVariant = (option: any) => {
+    setSelectedVariantId(option._id);
+    setImageIndex(Math.max(0, images.findIndex(image => sameImage(image, option.images?.[0]))));
+    setQuantityValid(true);
+  };
+  const selectImage = (index: number) => {
+    const matches = variants.filter((option: any) => option.images?.some((image: any) => sameImage(image, images[index])));
+    const option = matches.find((option: any) => option._id === selectedVariantId) || matches[0];
+    if (option) {
+      setSelectedVariantId(option._id);
+      setQuantityValid(true);
+    }
+    setImageIndex(index);
+  };
   const labelVariant = (v: any) => Object.values(v.attributes || {}).join(" · ") || v.sku || v.barcode || tr("Option", "خيار");
   const changeQuantity = (next: number) => {
     if (existing) {
@@ -79,7 +108,7 @@ export default function ProductDetail() {
     addItem({
       productId: product._id, variantId: variant?._id, variantAttributes: variant?.attributes,
       name: product.name, price, originalPrice: discounted ? originalPrice : undefined,
-      isPromoted: discounted, image: images[0]?.url, unit: product.unit || "piece", unitLabel: product.unitLabel, quantity
+      isPromoted: discounted, image: variant?.images?.[0]?.url || imageUrl, unit: product.unit || "piece", unitLabel: product.unitLabel, quantity
     });
   };
 
@@ -107,9 +136,33 @@ export default function ProductDetail() {
           {images.length > 1 && <View style={styles.imageCount}><Feather name="image" size={12} color={palette.text} /><Text style={styles.imageCountText}>{imageIndex + 1} / {images.length}</Text></View>}
         </View>
 
-        {images.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbnails}>
-          {images.map((image: any, index: number) => <TouchableOpacity key={`${image.url}-${index}`} accessibilityRole="button" accessibilityLabel={`${tr("Product image", "صورة المنتج")} ${index + 1}`} accessibilityState={{ selected: imageIndex === index }} onPress={() => setImageIndex(index)} style={[styles.thumbnail, index === imageIndex && styles.thumbnailSelected]}><Image source={{ uri: image.url }} style={styles.thumbnailImage} resizeMode="contain" /></TouchableOpacity>)}
-        </ScrollView>}
+        {variants.length > 0 && <View style={[]}>
+          <Text style={styles.sectionTitle}>{tr("Choose an option", "اختر النوع")}</Text>
+          <View style={styles.variantGrid}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbnails}>
+              {variants.map((option: any, index: number) => {
+                const disabled = (option.isAvailable ?? product.isAvailable) === false;
+                const selected = selectedVariantId === option._id;
+                return (
+                  <TouchableOpacity
+                    key={option._id}
+                    disabled={disabled}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tr("Product image", "صورة المنتج")} ${index + 1}`}
+                    accessibilityState={{ selected, disabled }}
+                    onPress={() => selectVariant(option)}
+                    style={[styles.thumbnail, selected && styles.thumbnailSelected]}>
+                    <Image source={{ uri: option.images[0].url }} style={[styles.thumbnailImage,disabled && styles.thumbnailDisabled]} resizeMode="contain" />
+                  </TouchableOpacity>
+                )
+              })}
+            </ScrollView>
+          </View>
+        </View>}
+
+        {/* {images.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbnails}>
+          {images.map((image: any, index: number) => <TouchableOpacity key={`${image.url}-${index}`} accessibilityRole="button" accessibilityLabel={`${tr("Product image", "صورة المنتج")} ${index + 1}`} accessibilityState={{ selected: imageIndex === index }} onPress={() => selectImage(index)} style={[styles.thumbnail, index === imageIndex && styles.thumbnailSelected]}><Image source={{ uri: image.url }} style={styles.thumbnailImage} resizeMode="contain" /></TouchableOpacity>)}
+        </ScrollView>} */}
 
         {categories.length > 0 && <View style={styles.categories}>
           {categories.map((category: any) => <TouchableOpacity
@@ -128,7 +181,7 @@ export default function ProductDetail() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               {measured &&
-                <Text style={{ borderWidth: 1, borderColor: "rgba(15, 23, 42, 0.08)", paddingHorizontal: 6,paddingBottom:2, borderRadius: 5, fontSize: 14, lineHeight:20 }}>
+                <Text style={{ borderWidth: 1, borderColor: "rgba(15, 23, 42, 0.08)", paddingHorizontal: 6, paddingBottom: 2, borderRadius: 5, fontSize: 14, lineHeight: 20 }}>
                   {priceBasis(product, isRTL)}
                 </Text>
               }
@@ -165,16 +218,6 @@ export default function ProductDetail() {
             </Text> */}
           </View>
         }
-
-
-        {variants.length > 0 && <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{tr("Choose an option", "اختر النوع")}</Text>
-          <View style={styles.variantGrid}>{variants.map((option: any) => {
-            const disabled = (option.isAvailable ?? product.isAvailable) === false;
-            const selected = selectedVariantId === option._id;
-            return <TouchableOpacity key={option._id} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected, disabled }} onPress={() => { setSelectedVariantId(option._id); setImageIndex(0); setQuantityValid(true); }} style={[styles.variant, selected && styles.variantSelected, disabled && styles.disabled]}><Text style={[styles.variantText, selected && styles.variantTextSelected]}>{labelVariant(option)}</Text>{selected && <Feather name="check" size={16} color={palette.accent} />}</TouchableOpacity>;
-          })}</View>
-        </View>}
 
         {available && <View style={styles.section}>
           {existing ? <>
@@ -284,17 +327,20 @@ const createStyles = (p: any, rtl: boolean) => StyleSheet.create({
   headerSpacer: { width: 44 },
   headerTitle: { color: p.text, fontSize: 15, fontWeight: "700" },
   content: { paddingHorizontal: 20, paddingBottom: 28, gap: 20 },
-  imageStage: { borderWidth:1,borderColor:p.border,height: 200, backgroundColor: "#fff", borderRadius: 28, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  imageStage: { borderWidth: 1, borderColor: p.border, height: 200, backgroundColor: "#fff", borderRadius: 28, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   imageCircle: { position: "absolute", width: 245, height: 245, borderRadius: 123, backgroundColor: "#FFE7D4" },
   heroImage: { width: "100%", height: "100%" },
   fallbackImage: { width: "52%", height: 110, opacity: 0.3 },
   saleBadge: { flexDirection: "row", gap: 6, alignItems: "center" },
-  saleText: { color: p.muted, fontSize: 12,lineHeight:18 },
+  saleText: { color: p.muted, fontSize: 12, lineHeight: 18 },
   imageCount: { position: "absolute", bottom: 14, right: 14, backgroundColor: "#ffffffE6", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, flexDirection: "row", alignItems: "center", gap: 5 },
   imageCountText: { fontSize: 11, color: p.text },
   thumbnails: { gap: 10, flexDirection: "row", paddingHorizontal: 2 },
   thumbnail: { width: 58, height: 58, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, padding: 5 },
   thumbnailSelected: { borderColor: p.accent, borderWidth: 2 }, thumbnailImage: { width: "100%", height: "100%" },
+  thumbnailDisabled:{
+    opacity:0.1
+  },
   summary: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 60 },
   availability: { flexDirection: "row", alignItems: "center", gap: 6 }, statusDot: { width: 6, height: 6, borderRadius: 3 }, availabilityText: { fontSize: 11, fontWeight: "700" },
   name: { color: p.text, fontSize: 18, lineHeight: 26, fontWeight: "800", textAlign: rtl ? "right" : "left", marginBottom: 5 },
@@ -315,7 +361,7 @@ const createStyles = (p: any, rtl: boolean) => StyleSheet.create({
   presets: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   preset: { flex: 1, alignItems: "center", paddingVertical: 5, borderWidth: 1, borderColor: p.border, borderRadius: 15, backgroundColor: p.card },
   presetSelected: { backgroundColor: "#FFF1E6", borderColor: p.accent },
-  presetText: { color: p.muted, fontSize: 12, fontWeight: "600", lineHeight:18 },
+  presetText: { color: p.muted, fontSize: 12, fontWeight: "600", lineHeight: 18 },
   quantityBox: { flexDirection: "row", alignItems: 'center', gap: 10, alignSelf: "flex-start", minHeight: 38 },
   description: { color: p.muted, fontSize: 14, lineHeight: 24, textAlign: rtl ? "right" : "left" },
   totalBlock: { gap: 10, flexDirection: 'row', alignItems: 'center' },

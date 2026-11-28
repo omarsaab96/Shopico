@@ -62,6 +62,8 @@ export interface Product {
 }
 
 export interface OrderItem {
+  variantId?: string;
+  variantAttributes?: Record<string, string>;
   unit?: ProductUnit;
   unitLabel?: string;
   refundedQuantity?: number;
