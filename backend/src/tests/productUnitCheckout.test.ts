@@ -542,3 +542,18 @@ test("order 16 personal coupon appears with 15 delivered orders despite cancelle
   await expect(submit(inputs(), "CASH_ON_DELIVERY", ["OMAR16"])).rejects.toMatchObject({ status: 400, message: "Coupon already used" });
   expect(next).not.toHaveBeenCalled();
 });
+
+
+test("public first-order percentage coupon stays visible below minimum and unlocks at 2500", async () => {
+  await Coupon.create({ branchId, code: "FIRST-ORDER-7.5%", discountType: "PERCENT", discountValue: 7.5, orderNumber: 1, minimumOrderAmount: 2500, restricted: false, usageType: "SINGLE" });
+  for (const subtotal of [600, 2500]) {
+    const req = { branchId, user: { _id: userId }, body: { items: inputs(), subtotal, currencyId: String(currencyId) } } as unknown as Request;
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+    const next = vi.fn();
+    await listAvailableCoupons(req, res as unknown as Response, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json.mock.calls[0][0].data).toEqual(expect.arrayContaining([expect.objectContaining({ code: "FIRST-ORDER-7.5%", discountValue: 7.5, disabled: subtotal < 2500, amountToUnlock: Math.max(0, 2500 - subtotal) })]));
+  }
+  await Product.updateOne({ _id: piece._id }, { price: 2500 });
+  expect(await submit([{ productId: String(piece._id), unit: "piece", quantity: 1 }], "CASH_ON_DELIVERY", ["FIRST-ORDER-7.5%"])).toMatchObject({ subtotal: 2500, couponDiscount: 187.5, total: 2312.5 });
+});
