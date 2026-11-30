@@ -218,6 +218,7 @@ export interface Coupon {
   discountValue: number;
   minimumOrderAmount?: number;
   firstOrderOnly?: boolean;
+  orderNumber?: number | null;
   currency?: Currency | string;
   currencyId?: string;
   freeDelivery: boolean;

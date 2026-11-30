@@ -14,6 +14,7 @@ export interface ICoupon extends Document {
   discountValue: number;
   minimumOrderAmount?: number;
   firstOrderOnly?: boolean;
+  orderNumber?: number | null;
   currency?: Types.ObjectId | string;
   freeDelivery: boolean;
   restricted: boolean;
@@ -44,6 +45,7 @@ const CouponSchema = new Schema<ICoupon>(
     discountValue: { type: Number, required: true },
     minimumOrderAmount: { type: Number, min: 0, default: 0 },
     firstOrderOnly: { type: Boolean, default: false },
+    orderNumber: { type: Number, min: 1, validate: { validator: (value: number | null) => value == null || Number.isSafeInteger(value), message: "Order number must be a positive integer" } },
     currency: { type: Schema.Types.ObjectId, ref: "Currency" },
     freeDelivery: { type: Boolean, default: false },
     restricted: { type: Boolean, default: false },

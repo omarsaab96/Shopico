@@ -1,3 +1,4 @@
+import { getCouponOrderNumber, couponOrderMessage } from "../utils/couponOrder";
 import { calculateDeliveryFee } from "../utils/deliveryFee";
 import { ProductUnit, assertProductQuantity, roundAmount } from "../utils/productUnits";
 import { CANCELLATION_WINDOW_MS, staffOrderFilter, assertStaffOrderAvailable } from "../utils/orderCancellation";
@@ -305,8 +306,9 @@ const applyCoupon = async (
   const normalized = normalizeCouponCode(code);
   const coupon = await Coupon.findOne({ code: normalized, isActive: true, branchId });
   if (!coupon) throw { status: 404, message: "Coupon not found" };
-  if (coupon.firstOrderOnly && await Order.exists({ user: userId })) {
-    throw { status: 400, message: "Coupon is only available for your first order" };
+  const orderNumber = getCouponOrderNumber(coupon);
+  if (orderNumber !== undefined && await Order.countDocuments({ user: userId }) + 1 !== orderNumber) {
+    throw { status: 400, message: couponOrderMessage(orderNumber) };
   }
   if (coupon.rewardToken && coupon.usedCount > 0) throw { status: 409, message: "Coupon already used" };
   if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {

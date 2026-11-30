@@ -16,7 +16,7 @@ type CouponDraft = Partial<Omit<Coupon, "expiresAt" | "assignedUsers" | "assigne
   assignedUsers?: string[];
   assignedProducts?: string[];
   assignedMembershipLevels?: string[];
-  assignmentType?: "RESTRICTED" | "USERS" | "PRODUCTS" | "LEVELS";
+  assignmentType?: "PUBLIC" | "RESTRICTED" | "USERS" | "PRODUCTS" | "LEVELS";
 };
 
 const toIso = (value?: Date | string | null) => {
@@ -202,11 +202,12 @@ const CouponsPage = () => {
           ? "PRODUCTS"
           : coupon.assignedMembershipLevels && coupon.assignedMembershipLevels.length > 0
             ? "LEVELS"
-            : "RESTRICTED";
+            : coupon.restricted ? "RESTRICTED" : "PUBLIC";
     setShowNewModal(false);
     setEditingId(coupon._id);
     setEditDraft({
       ...coupon,
+      orderNumber: coupon.orderNumber === undefined ? (coupon.firstOrderOnly ? 1 : null) : coupon.orderNumber,
       assignmentType,
       assignedUsers: Array.isArray(coupon.assignedUsers)
         ? coupon.assignedUsers.map((u) => (typeof u === "string" ? u : u._id))
@@ -820,15 +821,26 @@ const CouponsPage = () => {
 
               </div>
 
-              <label>
-                <input
-                  type="checkbox"
-                  checked={Boolean(modalDraft.firstOrderOnly)}
-                  onChange={(e) => setModalDraft({ ...modalDraft, firstOrderOnly: e.target.checked })}
-                />
-                {t("firstOrderOnly")}
-                <span className="muted">{t("firstOrderOnlyHint")}</span>
-              </label>
+              <div>
+                <div className="checkboxContainer">
+                  <input
+                    id={`${editorFormId}-firstOrderOnly`}
+                    type="checkbox"
+                    aria-describedby={`${editorFormId}-firstOrderHint`}
+                    checked={modalDraft.orderNumber != null}
+                    onChange={(e) => setModalDraft({ ...modalDraft, firstOrderOnly: false, orderNumber: e.target.checked ? 1 : null })}
+                  />
+                  <label htmlFor={`${editorFormId}-firstOrderOnly`}>{t("onOrder")}</label>
+                </div>
+                {modalDraft.orderNumber != null && (
+                  <label>
+                    {t("couponOrderNumber")}
+                    <input type="number" min="1" step="1" required value={modalDraft.orderNumber || ""}
+                      onChange={(e) => setModalDraft({ ...modalDraft, firstOrderOnly: false, orderNumber: Number(e.target.value) })} />
+                  </label>
+                )}
+                {/* <span id={`${editorFormId}-firstOrderHint`} className="muted">{t("onOrderHint")}</span> */}
+              </div>
 
               <label>
                 {t("minimumOrderAmount")}
@@ -881,7 +893,7 @@ const CouponsPage = () => {
                 <div className="tab-row">
                   {(() => {
                     const currentType = modalDraft.assignmentType || "RESTRICTED";
-                    return (["RESTRICTED", "USERS", "PRODUCTS", "LEVELS"] as const).map((type) => (
+                    return (["PUBLIC", "RESTRICTED", "USERS", "PRODUCTS", "LEVELS"] as const).map((type) => (
                       <button
                         key={type}
                         className={`tab-btn ${currentType === type ? "active" : ""}`}
@@ -897,7 +909,9 @@ const CouponsPage = () => {
                           })
                         }
                       >
-                        {type === "RESTRICTED"
+                        {type === "PUBLIC"
+                          ? t("assignmentPublic")
+                          : type === "RESTRICTED"
                           ? (t("assignmentRestricted") || "Restricted")
                           : type === "USERS"
                             ? (t("assignmentUsers") || "Users")
@@ -953,17 +967,7 @@ const CouponsPage = () => {
                   {t("enabled") || "Enabled"}
                 </label>
               </div>
-              {/* <div className="checkboxContainer">
-                <input
-                  id="isRestricted"
-                  type="checkbox"
-                  checked={Boolean(modalDraft.restricted)}
-                  onChange={(e) => setModalDraft({ ...modalDraft, restricted: e.target.checked })}
-                />
-                <label htmlFor="isRestricted">
-                  {t("restricted") || "Restricted"}
-                </label>
-              </div> */}
+
 
               {modalError && <div className="error" role="alert">{modalError}</div>}
               

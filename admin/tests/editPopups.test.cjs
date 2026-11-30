@@ -149,3 +149,28 @@ test('creating a coupon saves its assignments and closes the popup', async () =>
   assert.equal(state.calls[0].code, 'SALE'); assert.equal(state.calls[0].assignedUsers[0], 'user-1');
   assert.equal(state.modalOpen, false); assert.equal(state.refreshed, true); assert.equal(state.busy, false);
 });
+
+
+test('Public coupon saves without hidden restrictions or customer assignments', async () => {
+  const { state, run } = setup('Coupons', { editDraft: { ...drafts.Coupons, assignmentType: 'PUBLIC', restricted: true, assignedMembershipLevels: ['Gold'], firstOrderOnly: true } });
+  await run();
+  const payload = state.calls[0];
+  assert.equal(payload.restricted, false);
+  assert.equal(payload.assignedUsers.length, 0);
+  assert.equal(payload.assignedProducts.length, 0);
+  assert.equal(payload.assignedMembershipLevels.length, 0);
+  assert.equal(payload.firstOrderOnly, true);
+});
+
+test('Existing public coupon reopens with Public assignment selected', () => {
+  let captured;
+  const startEdit = compile(`export const run = ${arrow(page('Coupons'), 'startEdit')}`, {
+    canManage: true, primaryCurrencyId: 'primary', getCurrencyId: () => '',
+    setShowNewModal: () => {}, setEditingId: () => {}, setEditDraft: value => { captured = value; },
+    setEditError: () => {}, setEditUserSearch: () => {}, setEditProductSearch: () => {},
+  }).run;
+  startEdit({ _id: 'public', restricted: false });
+  assert.equal(captured.assignmentType, 'PUBLIC');
+  startEdit({ _id: 'restricted', restricted: true });
+  assert.equal(captured.assignmentType, 'RESTRICTED');
+});

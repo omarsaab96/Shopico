@@ -1,3 +1,4 @@
+import { getCouponOrderNumber, couponOrderMessage } from "../utils/couponOrder";
 import { ProductUnit, assertProductQuantity, roundAmount } from "../utils/productUnits";
 import { Types } from "mongoose";
 import { Coupon } from "../models/Coupon";
@@ -325,11 +326,12 @@ export const listAvailableCoupons = catchAsync(async (req: AuthRequest, res) => 
 
   const priceMap = items.length > 0 ? await getProductMetaMap(items) : new Map<string, ProductMeta>();
 
-  const hasPreviousOrders = coupons.some(coupon => coupon.firstOrderOnly)
-    ? Boolean(await Order.exists({ user: req.user!._id })) : false;
+  const previousOrderCount = coupons.some(coupon => getCouponOrderNumber(coupon) !== undefined)
+    ? await Order.countDocuments({ user: req.user!._id }) : 0;
   const available = [];
   for (const coupon of coupons) {
-    if (coupon.firstOrderOnly && hasPreviousOrders) continue;
+    const orderNumber = getCouponOrderNumber(coupon);
+    if (orderNumber !== undefined && previousOrderCount + 1 !== orderNumber) continue;
     if (coupon.rewardToken && coupon.usedCount > 0) continue;
     if (coupon.assignedUsers && coupon.assignedUsers.length > 0) {
       const allowed = coupon.assignedUsers.some((id) => id.toString() === req.user?._id.toString());
@@ -377,7 +379,8 @@ export const listAvailableCoupons = catchAsync(async (req: AuthRequest, res) => 
       code: coupon.code,
       title: coupon.title,
       description: coupon.description,
-      firstOrderOnly: Boolean(coupon.firstOrderOnly),
+      firstOrderOnly: getCouponOrderNumber(coupon) === 1,
+      orderNumber: getCouponOrderNumber(coupon) ?? null,
       minimumOrderAmount: coupon.minimumOrderAmount || 0,
       disabled: exceedsSubtotal || minimumShortfall > 0,
       isPersonal: Boolean(coupon.assignedUsers?.some(id => id.toString() === req.user!._id.toString())),
@@ -410,8 +413,9 @@ export const validateCoupon = catchAsync(async (req: AuthRequest, res) => {
   const coupon = await Coupon.findOne({ code, isActive: true, branchId: req.branchId });
   if (!coupon) return res.status(404).json({ success: false, message: "Coupon not found" });
 
-  if (coupon.firstOrderOnly && await Order.exists({ user: req.user!._id })) {
-    return res.status(400).json({ success: false, message: "Coupon is only available for your first order" });
+  const orderNumber = getCouponOrderNumber(coupon);
+  if (orderNumber !== undefined && await Order.countDocuments({ user: req.user!._id }) + 1 !== orderNumber) {
+    return res.status(400).json({ success: false, message: couponOrderMessage(orderNumber) });
   }
   if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {
     return res.status(400).json({ success: false, message: "Coupon expired" });

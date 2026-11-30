@@ -488,3 +488,37 @@ test.each(["PENDING", "DELIVERED", "CANCELLED"])("first-order coupon excludes cu
   expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(1000);
   expect(next).not.toHaveBeenCalled();
 });
+
+
+test.each([8, 9, 10])("order-ten coupons check previous count %i before creating the checkout order", async count => {
+  await Order.insertMany(Array.from({ length: count }, () => ({ user: userId, branchId: new Types.ObjectId(), status: "DELIVERED", paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "CONFIRMED", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] })));
+  await Coupon.create([
+    { branchId, code: "TENTH", discountType: "FIXED", discountValue: 10, currency: currencyId, orderNumber: 10 },
+    { branchId, code: "TENTHDELIVERY", discountType: "FIXED", discountValue: 0, freeDelivery: true, orderNumber: 10 },
+  ]);
+  const req = { branchId, user: { _id: userId }, body: { code: "TENTH", items: inputs(), subtotal: 205, currencyId: String(currencyId) } } as unknown as Request;
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  const next = vi.fn();
+  await listAvailableCoupons(req, res as unknown as Response, next);
+  const offers = res.json.mock.calls[0][0].data;
+  expect(offers.map((offer: any) => offer.code).sort()).toEqual(count === 9 ? ["TENTH", "TENTHDELIVERY"] : []);
+  await validateCoupon(req, res as unknown as Response, next);
+  if (count === 9) {
+    expect(res.status).not.toHaveBeenCalledWith(400);
+    await Settings.create({ branchId, deliveryFreeKm: 0, deliveryRatePerKm: 5, allowMultipleCoupons: true });
+    vi.mocked(getRouteDistanceKm).mockResolvedValue(2);
+    expect(await submit(inputs(), "CASH_ON_DELIVERY", ["TENTH", "TENTHDELIVERY"])).toMatchObject({ total: 195, deliveryDiscount: 10 });
+    await expect(submit(inputs(), "WALLET", ["TENTH"])).rejects.toMatchObject({ status: 400, message: "Coupon is only available for order number 10" });
+  } else {
+    expect(res.status).toHaveBeenCalledWith(400);
+    await expect(submit(inputs(), "WALLET", ["TENTH"])).rejects.toMatchObject({ status: 400, message: "Coupon is only available for order number 10" });
+  }
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("explicit order-one coupon works with zero existing orders and disabling it removes the condition", async () => {
+  const coupon = await Coupon.create({ branchId, code: "ORDERONE", discountType: "PERCENT", discountValue: 10, orderNumber: 1, usageType: "MULTIPLE", firstOrderOnly: true });
+  expect(await submit(inputs(), "CASH_ON_DELIVERY", [coupon.code])).toMatchObject({ couponDiscount: 20.5 });
+  await Coupon.updateOne({ _id: coupon._id }, { orderNumber: null });
+  expect(await submit(inputs(), "CASH_ON_DELIVERY", [coupon.code])).toMatchObject({ couponDiscount: 20.5 });
+});
