@@ -821,6 +821,16 @@ const CouponsPage = () => {
               </div>
 
               <label>
+                <input
+                  type="checkbox"
+                  checked={Boolean(modalDraft.firstOrderOnly)}
+                  onChange={(e) => setModalDraft({ ...modalDraft, firstOrderOnly: e.target.checked })}
+                />
+                {t("firstOrderOnly")}
+                <span className="muted">{t("firstOrderOnlyHint")}</span>
+              </label>
+
+              <label>
                 {t("minimumOrderAmount")}
                 <input
                   type="number"

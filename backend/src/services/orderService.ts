@@ -305,6 +305,9 @@ const applyCoupon = async (
   const normalized = normalizeCouponCode(code);
   const coupon = await Coupon.findOne({ code: normalized, isActive: true, branchId });
   if (!coupon) throw { status: 404, message: "Coupon not found" };
+  if (coupon.firstOrderOnly && await Order.exists({ user: userId })) {
+    throw { status: 400, message: "Coupon is only available for your first order" };
+  }
   if (coupon.rewardToken && coupon.usedCount > 0) throw { status: 409, message: "Coupon already used" };
   if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {
     throw { status: 400, message: "Coupon expired" };

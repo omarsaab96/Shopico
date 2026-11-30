@@ -216,6 +216,7 @@ export interface Coupon {
   discountType: CouponDiscountType;
   discountValue: number;
   minimumOrderAmount?: number;
+  firstOrderOnly?: boolean;
   currency?: Currency | string;
   currencyId?: string;
   freeDelivery: boolean;

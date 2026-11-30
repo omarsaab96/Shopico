@@ -463,3 +463,28 @@ test("coupon minimum previews show the shortfall excluding delivery and validati
   await validateCoupon(req, res as unknown as Response, next);
   expect(res.status).toHaveBeenCalledWith(400);
 });
+
+
+test("first-order coupon includes customers registered after it was created and rejects their next order", async () => {
+  await Coupon.create({ branchId, code: "WELCOME", discountType: "FIXED", discountValue: 10, currency: currencyId, firstOrderOnly: true, usageType: "MULTIPLE" });
+  const newcomer = await User.create({ name: "New buyer", email: "future@test.com", role: "customer", branchIds: [branchId] });
+  const payload = { address: "Test", lat: 0, lng: 0, paymentMethod: "CASH_ON_DELIVERY" as const, items: inputs(), couponCodes: ["WELCOME"] };
+  expect(await createOrder(newcomer._id, branchId, payload)).toMatchObject({ couponDiscount: 10, total: 195 });
+  await expect(createOrder(newcomer._id, branchId, payload)).rejects.toMatchObject({ status: 400, message: "Coupon is only available for your first order" });
+  expect(await Order.countDocuments({ user: newcomer._id })).toBe(1);
+});
+
+test.each(["PENDING", "DELIVERED", "CANCELLED"])("first-order coupon excludes customers with a previous %s order in another branch", async status => {
+  await Coupon.create({ branchId, code: "FIRST", discountType: "PERCENT", discountValue: 10, firstOrderOnly: true });
+  await Order.create({ user: userId, branchId: new Types.ObjectId(), status, paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] });
+  const req = { branchId, user: { _id: userId }, body: { code: "FIRST", items: inputs(), subtotal: 205, currencyId: String(currencyId) } } as unknown as Request;
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  const next = vi.fn();
+  await listAvailableCoupons(req, res as unknown as Response, next);
+  expect(res.json.mock.calls[0][0].data).toEqual([]);
+  await validateCoupon(req, res as unknown as Response, next);
+  expect(res.status).toHaveBeenCalledWith(400);
+  await expect(submit(inputs(), "WALLET", ["FIRST"])).rejects.toMatchObject({ status: 400, message: "Coupon is only available for your first order" });
+  expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(1000);
+  expect(next).not.toHaveBeenCalled();
+});

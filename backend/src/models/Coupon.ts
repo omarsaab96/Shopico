@@ -13,6 +13,7 @@ export interface ICoupon extends Document {
   discountType: CouponDiscountType;
   discountValue: number;
   minimumOrderAmount?: number;
+  firstOrderOnly?: boolean;
   currency?: Types.ObjectId | string;
   freeDelivery: boolean;
   restricted: boolean;
@@ -42,6 +43,7 @@ const CouponSchema = new Schema<ICoupon>(
     discountType: { type: String, enum: ["PERCENT", "FIXED"], required: true },
     discountValue: { type: Number, required: true },
     minimumOrderAmount: { type: Number, min: 0, default: 0 },
+    firstOrderOnly: { type: Boolean, default: false },
     currency: { type: Schema.Types.ObjectId, ref: "Currency" },
     freeDelivery: { type: Boolean, default: false },
     restricted: { type: Boolean, default: false },

@@ -13,6 +13,7 @@ export const couponSchema = z.object({
   discountType: z.enum(["PERCENT", "FIXED"]),
   discountValue: z.number().nonnegative(),
   minimumOrderAmount: z.number().finite().nonnegative().optional(),
+  firstOrderOnly: z.boolean().optional(),
   currencyId: z.string().optional().nullable(),
   freeDelivery: z.boolean().optional(),
   restricted: z.boolean().optional(),

@@ -1,6 +1,7 @@
 import { ProductUnit, assertProductQuantity, roundAmount } from "../utils/productUnits";
 import { Types } from "mongoose";
 import { Coupon } from "../models/Coupon";
+import { Order } from "../models/Order";
 import { CouponRedemption } from "../models/CouponRedemption";
 import { User } from "../models/User";
 import { findProductVariant, getEffectiveVariantPrice, Product } from "../models/Product";
@@ -324,8 +325,11 @@ export const listAvailableCoupons = catchAsync(async (req: AuthRequest, res) => 
 
   const priceMap = items.length > 0 ? await getProductMetaMap(items) : new Map<string, ProductMeta>();
 
+  const hasPreviousOrders = coupons.some(coupon => coupon.firstOrderOnly)
+    ? Boolean(await Order.exists({ user: req.user!._id })) : false;
   const available = [];
   for (const coupon of coupons) {
+    if (coupon.firstOrderOnly && hasPreviousOrders) continue;
     if (coupon.rewardToken && coupon.usedCount > 0) continue;
     if (coupon.assignedUsers && coupon.assignedUsers.length > 0) {
       const allowed = coupon.assignedUsers.some((id) => id.toString() === req.user?._id.toString());
@@ -373,6 +377,7 @@ export const listAvailableCoupons = catchAsync(async (req: AuthRequest, res) => 
       code: coupon.code,
       title: coupon.title,
       description: coupon.description,
+      firstOrderOnly: Boolean(coupon.firstOrderOnly),
       minimumOrderAmount: coupon.minimumOrderAmount || 0,
       disabled: exceedsSubtotal || minimumShortfall > 0,
       isPersonal: Boolean(coupon.assignedUsers?.some(id => id.toString() === req.user!._id.toString())),
@@ -405,6 +410,9 @@ export const validateCoupon = catchAsync(async (req: AuthRequest, res) => {
   const coupon = await Coupon.findOne({ code, isActive: true, branchId: req.branchId });
   if (!coupon) return res.status(404).json({ success: false, message: "Coupon not found" });
 
+  if (coupon.firstOrderOnly && await Order.exists({ user: req.user!._id })) {
+    return res.status(400).json({ success: false, message: "Coupon is only available for your first order" });
+  }
   if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {
     return res.status(400).json({ success: false, message: "Coupon expired" });
   }
