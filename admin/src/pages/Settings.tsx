@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Card from "../components/Card";
+import ImageEditorModal from "../components/ImageEditorModal";
+import { confirmDelete } from "../utils/confirm";
 import type { Currency, Settings } from "../types/api";
 import { fetchCurrencies, fetchSettings, updateSettings, getImageKitAuth } from "../api/client";
 import { useI18n } from "../context/I18nContext";
@@ -13,6 +15,7 @@ const SettingsPage = () => {
   const [saving, setSaving] = useState(false);
   const [qrUploading, setQrUploading] = useState(false);
   const [qrUploadError, setQrUploadError] = useState("");
+  const [qrEditorFile, setQrEditorFile] = useState<File | null>(null);
   const uploadRequest = useRef(0);
   const [saveError, setSaveError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -25,6 +28,7 @@ const SettingsPage = () => {
     uploadRequest.current += 1;
     setQrUploading(false);
     setQrUploadError("");
+    setQrEditorFile(null);
     if (!selectedBranchId) return;
     setLoading(true);
     Promise.all([fetchSettings(), fetchCurrencies()])
@@ -65,7 +69,7 @@ const SettingsPage = () => {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canManage) return;
-    if (saving || qrUploading) return;
+    if (saving || qrUploading || qrEditorFile) return;
     setSaving(true);
     setSaveError("");
     try {
@@ -167,19 +171,45 @@ const SettingsPage = () => {
             <input dir="ltr" value={settings.shamCashWalletAddress || ""} required maxLength={200}
               onChange={e => setSettings({ ...settings, shamCashWalletAddress: e.target.value })} disabled={!canManage} />
           </label>
-          <label>
-            {t("shamCashQrUrl")}
-            <input type="file" accept="image/*" disabled={!canManage || saving || qrUploading}
-              onChange={e => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void uploadQr(file);
-              }} />
-            {qrUploading && <span role="status">{t("shamCashQrUploading")}</span>}
-            {qrUploadError && <span className="error" role="alert">{qrUploadError}</span>}
-            <span className="muted">{t("shamCashQrHint")}</span>
-            {settings.shamCashQrUrl && <img src={settings.shamCashQrUrl} alt={t("shamCashQrUrl")} style={{ width: 180, height: 180, objectFit: "contain", background: "white" }} />}
-          </label>
+          <div>
+            <label htmlFor="shamCashQrUpload" style={{ margin: 0 }}>{t("shamCashQrUrl")}</label>
+            <span className="muted" style={{ marginBottom: 10, display: 'block' }}>{t("shamCashQrHint")}</span>
+            <div className="thumb-row prodImgCell" style={{ marginBottom: 20 }}>
+              {settings.shamCashQrUrl && (
+                <div className="thumb">
+                  <div className="listImage" style={{ width: 120, height: 120 }}>
+                    <img src={settings.shamCashQrUrl} alt={t("shamCashQrUrl")} style={{ borderRadius: 0, objectFit: "contain", background: "white" }} />
+                    {canManage && <button type="button" className="removeImageBtn" aria-label={t("delete")}
+                      disabled={saving || qrUploading}
+                      onClick={async () => {
+                        if (await confirmDelete(t)) setSettings(current => current ? { ...current, shamCashQrUrl: "" } : current);
+                      }}>
+                      <img src="deleteIcon.png" alt="" />
+                    </button>}
+                  </div>
+                </div>
+              )}
+              <div className="uploadDiv">
+                <label htmlFor="shamCashQrUpload" className="uploadBtn" aria-label={t("shamCashQrUrl")}
+                  style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 60, height: 60 }}>
+                  <img src={qrUploading ? "loading.gif" : "plusIcon.png"} alt="" style={{ width: 30, height: 30 }} />
+                </label>
+                <input id="shamCashQrUpload" className="uploadForm" type="file" accept="image/*"
+                  disabled={!canManage || saving || qrUploading}
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (!file.type.startsWith("image/")) { setQrUploadError(t("shamCashQrInvalid")); return; }
+                    setQrUploadError("");
+                    setQrEditorFile(file);
+                  }} />
+              </div>
+            </div>
+            {qrUploading && <div role="status">{t("shamCashQrUploading")}</div>}
+            {qrUploadError && <div className="error" role="alert">{qrUploadError}</div>}
+
+          </div>
           <label>
             {t("supportPhone")}
             <input
@@ -303,11 +333,14 @@ const SettingsPage = () => {
 
         {saveError && <div className="error" role="alert">{saveError}</div>}
         {canManage && (
-          <button className="primary" disabled={saving || qrUploading}>
+          <button className="primary" disabled={saving || qrUploading || Boolean(qrEditorFile)}>
             {saving ? (t("saving") || "Saving...") : t("saveSettings")}
           </button>
         )}
       </form>
+      {qrEditorFile && <ImageEditorModal file={qrEditorFile}
+        onApply={file => { setQrEditorFile(null); void uploadQr(file); }}
+        onCancel={() => setQrEditorFile(null)} />}
     </>
   );
 };
