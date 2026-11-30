@@ -2108,7 +2108,7 @@ nav::-webkit-scrollbar {
   color: white;
 }
 
-.branch-edit-modal > .modal-content {
+.branch-edit-modal>.modal-content {
   width: min(640px, calc(100vw - 50px));
 }
 
@@ -2193,7 +2193,7 @@ nav::-webkit-scrollbar {
 
 .branch-edit-modal .tab-btn:focus-visible,
 .branch-edit-modal .ghost-btn:focus-visible,
-.branch-edit-modal .checkboxContainer input:focus-visible ~ label::before {
+.branch-edit-modal .checkboxContainer input:focus-visible~label::before {
   outline: 2px solid var(--orange-500);
   outline-offset: 3px;
 }
@@ -3663,7 +3663,7 @@ dialog[open]::backdrop {
   overflow: hidden;
 }
 
-.order-details-dialog > .modal-content {
+.order-details-dialog>.modal-content {
   display: flex;
   flex-direction: column;
   width: min(calc(var(--modal-max-width) - 2px), calc(100vw - 34px));
@@ -3681,12 +3681,12 @@ dialog[open]::backdrop {
   flex-wrap: wrap;
 }
 
-.order-overview > .stat {
+.order-overview>.stat {
   flex: 1 1 140px;
   min-width: 0;
 }
 
-.order-overview > .order-overview-date {
+.order-overview>.order-overview-date {
   flex-basis: max-content;
 }
 
@@ -3870,20 +3870,43 @@ dialog[open]::backdrop {
 }
 
 /* Sortable categories keep a full-height slot beneath the floating preview. */
-.category-sortable-row { position: relative; }
-.category-sortable-row > td { background: var(--bg-card); }
-.category-drag-handle { touch-action: none; cursor: grab; }
-.category-drag-handle:active { cursor: grabbing; }
-.category-drag-handle:disabled { cursor: default; }
-.category-drop-gap > td {
+.category-sortable-row {
+  position: relative;
+}
+
+.category-sortable-row>td {
+  background: var(--bg-card);
+}
+
+.category-drag-handle {
+  touch-action: none;
+  cursor: grab;
+}
+
+.category-drag-handle:active {
+  cursor: grabbing;
+}
+
+.category-drag-handle:disabled {
+  cursor: default;
+}
+
+.category-drop-gap>td {
   background: color-mix(in srgb, var(--orange-500) 10%, var(--bg-card));
   /* border-top: 2px dashed var(--orange-500); */
   /* border-bottom: 2px dashed var(--orange-500); */
 }
+
 /* .category-drop-gap > td:first-child { border-inline-start: 2px dashed var(--orange-500); } */
 /* .category-drop-gap > td:last-child { border-inline-end: 2px dashed var(--orange-500); } */
-.category-drop-gap > td > * { visibility: hidden; }
-.category-drop-gap { color: transparent; }
+.category-drop-gap>td>* {
+  visibility: hidden;
+}
+
+.category-drop-gap {
+  color: transparent;
+}
+
 .category-drag-ghost {
   display: flex;
   align-items: center;
@@ -3899,11 +3922,68 @@ dialog[open]::backdrop {
   cursor: grabbing;
   pointer-events: none;
 }
-.category-drag-ghost img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
-.category-ghost-grip { color: var(--orange-500); }
-.category-ghost-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
-.category-ghost-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gray-600); font-size: 13px; }
-.category-ghost-count { color: var(--gray-600); font-size: 13px; }
+
+.category-drag-ghost img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.category-ghost-grip {
+  color: var(--orange-500);
+}
+
+.category-ghost-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.category-ghost-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gray-600);
+  font-size: 13px;
+}
+
+.category-ghost-count {
+  color: var(--gray-600);
+  font-size: 13px;
+}
+
+.featuredTag {
+  /* background-color: var(--amber-500); */
+  border: 1px solid var(--gray-600);
+  padding: 0 5px;
+  border-radius: 16px;
+  display: inline-block;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--gray-600);
+  margin-bottom:4px;
+}
+
+.featuredTag.isrtl {
+  line-height: 1;
+  padding-bottom: 4px;
+}
+
+.featuredTagIcon {
+  margin-inline-end: 2px;
+  vertical-align: -1px;
+}
+
+.featuredTag.isrtl .featuredTagIcon{
+  
+  vertical-align: -3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .category-sortable-row { transition: none !important; }
+  .category-sortable-row {
+    transition: none !important;
+  }
 }
