@@ -153,3 +153,24 @@ test("default home, category, search and unpaginated requests prioritize feature
   await Product.updateOne({ name: "Cheap" }, { $set: { isFeatured: false } });
   expect((await list({ page: "1" })).items[0].name).toBe("Expensive");
 });
+
+
+test.each([listAllProductsAdmin, listProductsAdminPaginated])("admin featured filter supports all, yes and no with legacy products", async handler => {
+  await Product.updateOne({ name: "Cheap" }, { $set: { isFeatured: true } });
+  await Product.collection.updateOne({ name: "Expensive" }, { $unset: { isFeatured: "" } });
+  const run = async (query: Record<string, string>) => {
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+    const next = vi.fn();
+    await handler({ branchId: String(branchId), query: { includeUnavailable: "true", ...query } } as unknown as Request, res as unknown as Response, next);
+    expect(next).not.toHaveBeenCalled();
+    const data = res.json.mock.calls[0][0].data;
+    return Array.isArray(data) ? data : data.items;
+  };
+  expect(names(await run({ isFeatured: "true" }))).toEqual(["Cheap"]);
+  const regular = names(await run({ isFeatured: "false" }));
+  expect(regular).not.toContain("Cheap");
+  expect(regular).toContain("Expensive");
+  expect(regular).not.toContain("Other branch");
+  expect(await run({})).toHaveLength(10);
+  expect(await run({ isFeatured: "true", q: "missing" })).toHaveLength(0);
+});

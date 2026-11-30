@@ -52,6 +52,7 @@ const ProductsPage = () => {
   const [filterHasImage, setFilterHasImage] = useState<"" | HasImageFilter>("");
   const [filterIsAvailable, setFilterIsAvailable] = useState<"" | "true" | "false">("");
   const [filterIsPublic, setFilterIsPublic] = useState<"" | "true" | "false">("");
+  const [filterIsFeatured, setFilterIsFeatured] = useState<"" | "true" | "false">("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<Product>>({});
   const [editUploadingId, setEditUploadingId] = useState<string | null>(null);
@@ -157,11 +158,12 @@ const ProductsPage = () => {
     hasImage: filterHasImage || undefined,
     isAvailable: filterIsAvailable === "" ? undefined : filterIsAvailable === "true",
     isPublic: filterIsPublic === "" ? undefined : filterIsPublic === "true",
+    isFeatured: filterIsFeatured === "" ? undefined : filterIsFeatured === "true",
     includeUnavailable: true,
   });
 
   const loadProducts = async (
-    params?: { q?: string; category?: string; hasImage?: HasImageFilter; isPublic?: boolean; isAvailable?: boolean; includeUnavailable?: boolean },
+    params?: { q?: string; category?: string; hasImage?: HasImageFilter; isPublic?: boolean; isAvailable?: boolean; isFeatured?: boolean; includeUnavailable?: boolean },
     nextPage?: number,
     nextLimit?: number
   ) => {
@@ -228,6 +230,7 @@ const ProductsPage = () => {
     setFilterCategory("");
     setFilterHasImage("");
     setFilterIsPublic("");
+    setFilterIsFeatured("");
     setFilterIsAvailable("");
     loadProducts({ includeUnavailable: true }, 1, limit);
   };
@@ -1069,6 +1072,16 @@ const ProductsPage = () => {
               onChange={(e) => setFilterIsPublic(e.target.value as "" | "true" | "false")}
             >
               <option value="">{t("publicFilterAll")}</option>
+              <option value="true">{t("yes")}</option>
+              <option value="false">{t("no")}</option>
+            </select>
+            <select
+              className="filter-select"
+              aria-label={t("featuredProduct")}
+              value={filterIsFeatured}
+              onChange={(e) => setFilterIsFeatured(e.target.value as "" | "true" | "false")}
+            >
+              <option value="">{t("featuredFilterAll")}</option>
               <option value="true">{t("yes")}</option>
               <option value="false">{t("no")}</option>
             </select>

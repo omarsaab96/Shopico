@@ -109,12 +109,14 @@ export const listProducts = catchAsync(async (req, res) => {
 });
 
 export const listAllProductsAdmin = catchAsync(async (req, res) => {
-  const { q, category, hasImage, isPublic, isAvailable, includeUnavailable } = req.query as { q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; includeUnavailable?: string };
+  const { q, category, hasImage, isPublic, isAvailable, isFeatured, includeUnavailable } = req.query as { q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; isFeatured?: string; includeUnavailable?: string };
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
   const filter: Record<string, unknown> = { branchId: req.branchId };
   if (q) filter.name = { $regex: q, $options: "i" };
   applyCategoryFilter(filter, category);
   applyProductImageFilter(filter, hasImage);
+  if (isFeatured === "true") filter.isFeatured = true;
+  if (isFeatured === "false") filter.isFeatured = { $ne: true };
   if (isPublic === "true") filter.isPublic = { $ne: false };
   if (isPublic === "false") filter.isPublic = false;
   if (isAvailable === "true" || isAvailable === "false") filter.isAvailable = isAvailable === "true";
@@ -131,15 +133,18 @@ export const listProductsAdminPaginated = catchAsync(async (req, res) => {
     hasImage,
     isPublic,
     isAvailable,
+    isFeatured,
     page: rawPage,
     limit: rawLimit,
     includeUnavailable,
-  } = req.query as { q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; page?: string; limit?: string; includeUnavailable?: string };
+  } = req.query as { q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; isFeatured?: string; page?: string; limit?: string; includeUnavailable?: string };
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
   const filter: Record<string, unknown> = { branchId: req.branchId };
   if (q) filter.name = { $regex: q, $options: "i" };
   applyCategoryFilter(filter, category);
   applyProductImageFilter(filter, hasImage);
+  if (isFeatured === "true") filter.isFeatured = true;
+  if (isFeatured === "false") filter.isFeatured = { $ne: true };
   if (isPublic === "true") filter.isPublic = { $ne: false };
   if (isPublic === "false") filter.isPublic = false;
   if (isAvailable === "true" || isAvailable === "false") filter.isAvailable = isAvailable === "true";

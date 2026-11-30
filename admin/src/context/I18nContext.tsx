@@ -371,6 +371,7 @@ const translations: Record<Language, Record<string, string>> = {
     restricted: "Code only",
     assignmentType: "Assignment",
     featuredProduct: "Featured",
+    featuredFilterAll: "Is Featured",
     assignmentPublic: "Public",
     assignmentRestricted: "Code only",
     assignmentUsers: "Users",
@@ -441,7 +442,7 @@ const translations: Record<Language, Record<string, string>> = {
     deliveryRadiusKm: "Delivery radius (Km)",
     saveBranches: "Save branches",
     branchesUpdated: "Branches updated",
-    withImages: "With images"
+    withImages: "With Images"
   },
 
   ar: {
@@ -825,6 +826,7 @@ const translations: Record<Language, Record<string, string>> = {
     assignmentRestricted: "بالرمز فقط",
     assignmentPublic: "عام",
     featuredProduct: "مميز",
+    featuredFilterAll: "مميز: الكل",
     assignmentUsers: "المستخدمون",
     assignmentProducts: "المنتجات",
     assignmentLevels: "المستويات",
