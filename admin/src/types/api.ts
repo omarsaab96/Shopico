@@ -20,6 +20,7 @@ export interface ApiUser {
 }
 
 export interface Category {
+  productCount?: number;
   _id: string;
   name: string;
   description?: string;
@@ -136,6 +137,8 @@ export interface WalletTopUp {
 }
 
 export interface Settings {
+  shamCashWalletAddress?: string;
+  shamCashQrUrl?: string;
   supportPhone?: string;
   _id: string;
   deliveryFreeKm: number;

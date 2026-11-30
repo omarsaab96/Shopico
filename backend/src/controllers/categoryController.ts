@@ -1,5 +1,7 @@
 import { catchAsync } from "../utils/catchAsync";
 import { categorySchema } from "../validators/categoryValidators";
+import { Types } from "mongoose";
+import { Product } from "../models/Product";
 import { Category } from "../models/Category";
 import { sendSuccess } from "../utils/response";
 import { getDefaultBranchId } from "../utils/branch";
@@ -33,7 +35,14 @@ export const getCategories = catchAsync(async (req, res) => {
     }
   }
   const categories = await Category.find(filter);
-  sendSuccess(res, categories);
+  const counts = await Product.aggregate([
+    { $match: { branchId: new Types.ObjectId(String(branchId)) } },
+    { $project: { categories: { $setUnion: ["$categories", []] } } },
+    { $unwind: "$categories" },
+    { $group: { _id: "$categories", count: { $sum: 1 } } },
+  ]);
+  const countById = new Map(counts.map(entry => [String(entry._id), entry.count]));
+  sendSuccess(res, categories.map(category => ({ ...category.toObject(), productCount: countById.get(String(category._id)) || 0 })));
 });
 
 export const createCategory = catchAsync(async (req, res) => {

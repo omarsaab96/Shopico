@@ -7,6 +7,8 @@ export const supportPhoneSchema = z.string().trim().max(40).refine(
 
 export const updateSettingsSchema = z.object({
   supportPhone: supportPhoneSchema.optional(),
+  shamCashWalletAddress: z.string().trim().min(1).max(200).optional(),
+  shamCashQrUrl: z.union([z.literal(""), z.string().trim().url().refine(value => value.startsWith("https://"), "Use an HTTPS image URL")]).optional(),
   deliveryFreeKm: z.number().nonnegative(),
   deliveryRatePerKm: z.number().nonnegative(),
   minimumOrderAmount: z.number().nonnegative().optional(),

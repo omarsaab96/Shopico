@@ -239,6 +239,7 @@ const CategoriesPage = () => {
               <th>{t("image")}</th>
               <th>{t("name")}</th>
               <th>{t("description")}</th>
+              <th>{t("categoryItemCount")}</th>
               <th></th>
             </tr>
           </thead>
@@ -252,11 +253,12 @@ const CategoriesPage = () => {
                   <td><span className="skeleton-line w-140" /></td>
                   <td><span className="skeleton-line w-180" /></td>
                   <td><span className="skeleton-line w-120" /></td>
+                  <td><span className="skeleton-line w-120" /></td>
                 </tr>
               ))
             ) : categories.length == 0 ? (
               <tr>
-                <td colSpan={6} className="muted">{t("noCategories")}</td>
+                <td colSpan={5} className="muted">{t("noCategories")}</td>
               </tr>
             ) : (
               categories.map((cat) => (
@@ -267,6 +269,7 @@ const CategoriesPage = () => {
                   </td>
                   <td>{cat.name}</td>
                   <td>{cat.description}</td>
+                  <td>{cat.productCount ?? 0}</td>
                   <td>{canManage && <div className="flex">
                     <button className="primary mr-10" type="button" onClick={() => startEdit(cat)}>{t("edit")}</button>
                     <button className="ghost-btn danger" type="button" onClick={async () => (await confirmDelete(t)) && api.delete(`/categories/${cat._id}`).then(() => load(getFilterParams()))}>{t("delete")}</button>

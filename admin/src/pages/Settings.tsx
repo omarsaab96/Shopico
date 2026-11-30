@@ -125,6 +125,18 @@ const SettingsPage = () => {
       <form className="form" onSubmit={submit}>
         <Card title={t("settings.operational")} subTitle="">
           <label>
+            {t("shamCashWalletAddress")}
+            <input dir="ltr" value={settings.shamCashWalletAddress || ""} required maxLength={200}
+              onChange={e => setSettings({ ...settings, shamCashWalletAddress: e.target.value })} disabled={!canManage} />
+          </label>
+          <label>
+            {t("shamCashQrUrl")}
+            <input type="url" dir="ltr" value={settings.shamCashQrUrl || ""} placeholder="https://..."
+              onChange={e => setSettings({ ...settings, shamCashQrUrl: e.target.value })} disabled={!canManage} />
+            <span className="muted">{t("shamCashQrHint")}</span>
+            {settings.shamCashQrUrl && <img src={settings.shamCashQrUrl} alt={t("shamCashQrUrl")} style={{ width: 180, height: 180, objectFit: "contain", background: "white" }} />}
+          </label>
+          <label>
             {t("supportPhone")}
             <input
               type="tel"

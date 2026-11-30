@@ -18,6 +18,12 @@ describe("support phone settings", () => {
   test("existing settings updates may omit the support number", () => {
     const payload = { deliveryFreeKm: 1, deliveryRatePerKm: 0, allowMultipleCoupons: false, membershipGraceDays: 14, membershipThresholds: { silver: 1, gold: 2, platinum: 3, diamond: 4 }, pointsPerAmount: 1, rewardThresholdPoints: 1, rewardValue: 0 };
     expect(updateSettingsSchema.safeParse(payload).success).toBe(true);
+    expect(updateSettingsSchema.parse({ ...payload, shamCashWalletAddress: " new-wallet ", shamCashQrUrl: "https://example.com/qr.png" })).toMatchObject({ shamCashWalletAddress: "new-wallet", shamCashQrUrl: "https://example.com/qr.png" });
+    expect(updateSettingsSchema.safeParse({ ...payload, shamCashQrUrl: "" }).success).toBe(true);
+    for (const shamCashQrUrl of ["javascript:alert(1)", "http://example.com/qr.png", "invalid"]) {
+      expect(updateSettingsSchema.safeParse({ ...payload, shamCashQrUrl }).success).toBe(false);
+    }
+    expect(updateSettingsSchema.safeParse({ ...payload, shamCashWalletAddress: " " }).success).toBe(false);
     expect(updateSettingsSchema.parse({ ...payload, supportPhone: "+963944123456" }).supportPhone).toBe("+963944123456");
     expect(updateSettingsSchema.parse({ ...payload, minimumOrderAmount: 150.5 }).minimumOrderAmount).toBe(150.5);
     expect(updateSettingsSchema.parse({ ...payload, minimumOrderAmount: 0 }).minimumOrderAmount).toBe(0);

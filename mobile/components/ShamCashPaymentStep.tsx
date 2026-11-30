@@ -1,4 +1,5 @@
-import { useState } from "react";
+import api from "../lib/api";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import * as Clipboard from "expo-clipboard";
@@ -18,11 +19,23 @@ export default function ShamCashPaymentStep({ amount, currency, busy, error, onC
   const { width } = useWindowDimensions();
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [payment, setPayment] = useState<{ shamCashWalletAddress: string; shamCashQrUrl?: string } | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [qrError, setQrError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api.get("/settings").then(res => {
+      if (active) setPayment({ shamCashWalletAddress: res.data.data.shamCashWalletAddress || WALLET_ADDRESS, shamCashQrUrl: res.data.data.shamCashQrUrl });
+    }).catch(() => { if (active) setLoadError(true); });
+    return () => { active = false; };
+  }, []);
+  const walletAddress = payment?.shamCashWalletAddress || "";
+  const showQr = payment && (payment.shamCashQrUrl || walletAddress === WALLET_ADDRESS);
   const qrWidth = Math.min(200, width - 80);
 
   async function copyAddress() {
     try {
-      await Clipboard.setStringAsync(WALLET_ADDRESS);
+      await Clipboard.setStringAsync(walletAddress);
       setCopied(true);
       setCopyError(false);
       setTimeout(()=>{
@@ -41,16 +54,18 @@ export default function ShamCashPaymentStep({ amount, currency, busy, error, onC
       <Text style={{ color: palette.muted }}>{t("shamCashAmountToPay")}</Text>
       <Money weight="bold" amount={amount} currency={currency} style={{ color: palette.text, fontSize: 24,lineHeight:30 }} />
     </View>
-    <View style={styles.qr}>
-      <Image source={require("../assets/shamcash-qr.png")} resizeMode="contain"
+    {!payment && !loadError && <ActivityIndicator color={palette.accent} />}
+    {loadError && <Text style={{ color: "#ef4444" }}>{t("shamCashSettingsFailed")}</Text>}
+    {showQr && !qrError && <View style={styles.qr}>
+      <Image source={payment.shamCashQrUrl ? { uri: payment.shamCashQrUrl } : require("../assets/shamcash-qr.png")} onError={() => setQrError(true)} resizeMode="contain"
         accessibilityLabel={t("shamCashQrCode")} style={{ width: qrWidth, height: qrWidth }} />
-    </View>
+    </View>}
     <View style={{ justifyContent:'center',alignItems:'center',gap: 8 }}>
       {/* <Text weight="bold" style={{ color: palette.text, textAlign: isRTL ? "right" : "left" }}>{t("shamCashWalletAddress")}</Text> */}
-      <TouchableOpacity onPress={() => void copyAddress()} accessibilityRole="button" accessibilityLabel={t("shamCashCopyAddress")}
+      <TouchableOpacity disabled={!payment} onPress={() => void copyAddress()} accessibilityRole="button" accessibilityLabel={t("shamCashCopyAddress")}
         style={[styles.address, { backgroundColor:palette.surface, borderColor: palette.border }]}>
         <Feather name={copied ? "check" : "copy"} size={19} color={palette.accent} />
-        <Text style={{ color: palette.text, fontSize: 16, fontWeight:500 }}>{WALLET_ADDRESS}</Text>
+        <Text style={{ color: palette.text, fontSize: 16, fontWeight:500 }}>{walletAddress}</Text>
       </TouchableOpacity>
 
       {copyError && <Text accessibilityLiveRegion="polite" style={{ color: copyError ? "#ef4444" : palette.muted, fontSize: 12, textAlign: isRTL ? "right" : "left" }}>
@@ -64,7 +79,7 @@ export default function ShamCashPaymentStep({ amount, currency, busy, error, onC
         style={[styles.button, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, opacity: busy ? 0.5 : 1 }]}>
         <Text weight="bold" style={{ color: palette.text }}>{t("cancel")}</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={onPaid} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
+      <TouchableOpacity onPress={onPaid} disabled={busy || !payment} accessibilityRole="button" accessibilityState={{ disabled: busy || !payment, busy }}
         style={[styles.button, { backgroundColor: palette.accent, opacity: busy ? 0.5 : 1 }]}>
         {busy ? <ActivityIndicator color="#fff" /> : <Text weight="bold" style={{ color: "#fff" }}>{t("shamCashIPaid")}</Text>}
       </TouchableOpacity>

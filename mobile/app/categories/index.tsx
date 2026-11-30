@@ -18,6 +18,7 @@ type Category = {
   _id: string;
   name: string;
   description?: string;
+  productCount?: number;
   imageUrl?: string;
 };
 
@@ -98,6 +99,7 @@ export default function CategoriesScreen() {
                 <Text weight="semibold" style={styles.desc} numberOfLines={2}>
                   {item.description || t("noDescription")}
                 </Text>
+                <Text style={styles.desc}>{t("categoryItemCount")}: {item.productCount ?? 0}</Text>
               </View>
             </TouchableOpacity>
           </Link>

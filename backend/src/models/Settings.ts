@@ -10,6 +10,8 @@ export interface IMembershipThresholds {
 export interface ISettings extends Document {
   branchId: Types.ObjectId | string;
   supportPhone: string;
+  shamCashWalletAddress: string;
+  shamCashQrUrl: string;
   deliveryFreeKm: number;
   deliveryRatePerKm: number;
   minimumOrderAmount: number;
@@ -40,6 +42,8 @@ const MembershipThresholdSchema = new Schema<IMembershipThresholds>(
 const SettingsSchema = new Schema<ISettings>(
   {
     branchId: { type: Schema.Types.ObjectId, ref: "Branch", required: true },
+    shamCashWalletAddress: { type: String, trim: true, default: "414ba0494cedd5ddc2d86d05ce21f3de" },
+    shamCashQrUrl: { type: String, trim: true, default: "" },
     supportPhone: { type: String, trim: true, default: "" },
     deliveryFreeKm: { type: Number, default: 1 },
     deliveryRatePerKm: { type: Number, default: 5000 },
