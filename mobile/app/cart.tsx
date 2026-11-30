@@ -685,6 +685,7 @@ export default function CartScreen() {
       : roundAmount(discount);
   }
   const couponExceedsSubtotal = (coupon: any) => {
+    if (coupon.disabled) return true;
     if (coupon.freeDelivery) return false;
     const others = allowMultipleCoupons ? selectedCoupons
       .filter(item => item.code.toUpperCase() !== String(coupon.code).toUpperCase()) : [];

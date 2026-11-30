@@ -337,6 +337,9 @@ const applyCoupon = async (
       throw { status: 400, message: "Coupon usage limit reached" };
     }
   }
+  if (roundAmount(subtotal) < roundAmount(coupon.minimumOrderAmount || 0)) {
+    throw { status: 400, message: "Order subtotal is below the coupon minimum order amount" };
+  }
   let eligibleSubtotal = subtotal;
   if (coupon.assignedProducts && coupon.assignedProducts.length > 0) {
     const eligibleIds = new Set(coupon.assignedProducts.map((id) => id.toString()));

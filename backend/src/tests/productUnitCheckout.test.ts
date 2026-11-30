@@ -442,3 +442,24 @@ test("percentage after a fixed coupon applies to the remaining subtotal", async 
   ]);
   expect(await submit(inputs(), "CASH_ON_DELIVERY", ["FIXED150", "LAST60"])).toMatchObject({ subtotal: 205, couponDiscount: 183, total: 22 });
 });
+
+test("coupon minimum rejects below threshold without charging and accepts the exact subtotal", async () => {
+  await Coupon.create({ branchId, code: "MINIMUM", discountType: "FIXED", discountValue: 10, currency: currencyId, minimumOrderAmount: 205 });
+  await expect(submit([{ productId: String(piece._id), unit: "piece", quantity: 1 }], "WALLET", ["MINIMUM"])).rejects.toMatchObject({ status: 400, message: "Order subtotal is below the coupon minimum order amount" });
+  expect(await Order.countDocuments()).toBe(0);
+  expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(1000);
+  expect((await Coupon.findOne({ code: "MINIMUM" }).orFail()).usedCount).toBe(0);
+  expect(await submit(inputs(), "CASH_ON_DELIVERY", ["MINIMUM"])).toMatchObject({ subtotal: 205, couponDiscount: 10, total: 195 });
+});
+
+test("coupon minimum previews show the shortfall excluding delivery and validation rejects the code", async () => {
+  await Coupon.create({ branchId, code: "MINPREVIEW", discountType: "FIXED", discountValue: 10, currency: currencyId, minimumOrderAmount: 300 });
+  const req = { branchId, user: { _id: userId, membershipLevel: "None" }, body: { code: "MINPREVIEW", items: inputs(), subtotal: 205, deliveryFee: 1000, currencyId: String(currencyId) } } as unknown as Request;
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  const next = vi.fn();
+  await listAvailableCoupons(req, res as unknown as Response, next);
+  expect(next).not.toHaveBeenCalled();
+  expect(res.json.mock.calls[0][0].data).toEqual(expect.arrayContaining([expect.objectContaining({ code: "MINPREVIEW", disabled: true, amountToUnlock: 95, minimumOrderAmount: 300 })]));
+  await validateCoupon(req, res as unknown as Response, next);
+  expect(res.status).toHaveBeenCalledWith(400);
+});

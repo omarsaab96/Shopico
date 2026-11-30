@@ -820,6 +820,18 @@ const CouponsPage = () => {
 
               </div>
 
+              <label>
+                {t("minimumOrderAmount")}
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={modalDraft.minimumOrderAmount ?? 0}
+                  onChange={(e) => setModalDraft({ ...modalDraft, minimumOrderAmount: Number(e.target.value) })}
+                />
+                <span className="muted">{t("minimumOrderAmountHint")}</span>
+              </label>
+
               <div className="flex align-center">
                 <label style={{ marginBottom: 0, flex: 1 }}>
                   {t("usage") || "Usage"}

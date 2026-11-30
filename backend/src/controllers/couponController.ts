@@ -367,16 +367,18 @@ export const listAvailableCoupons = catchAsync(async (req: AuthRequest, res) => 
       }
     }
 
+    const minimumShortfall = roundAmount(Math.max(0, (coupon.minimumOrderAmount || 0) - subtotal));
     available.push({
       _id: coupon._id,
       code: coupon.code,
       title: coupon.title,
       description: coupon.description,
-      disabled: exceedsSubtotal,
+      minimumOrderAmount: coupon.minimumOrderAmount || 0,
+      disabled: exceedsSubtotal || minimumShortfall > 0,
       isPersonal: Boolean(coupon.assignedUsers?.some(id => id.toString() === req.user!._id.toString())),
-      amountToUnlock: exceedsSubtotal ? roundAmount(discount - eligibleSubtotal) : 0,
+      amountToUnlock: Math.max(minimumShortfall, exceedsSubtotal ? roundAmount(discount - eligibleSubtotal) : 0),
       requiresEligibleProducts: Boolean(coupon.assignedProducts?.length),
-      disabledReason: exceedsSubtotal ? "Coupon value exceeds the cart subtotal" : undefined,
+      disabledReason: minimumShortfall > 0 ? "Order subtotal is below the coupon minimum order amount" : exceedsSubtotal ? "Coupon value exceeds the cart subtotal" : undefined,
       freeDelivery,
       discount,
       discountType: coupon.discountType,
@@ -439,6 +441,9 @@ export const validateCoupon = catchAsync(async (req: AuthRequest, res) => {
     }
   }
 
+  if (roundAmount(payload.subtotal) < roundAmount(coupon.minimumOrderAmount || 0)) {
+    return res.status(400).json({ success: false, message: "Order subtotal is below the coupon minimum order amount" });
+  }
   let eligibleSubtotal = payload.subtotal;
   if (coupon.assignedProducts && coupon.assignedProducts.length > 0) {
     if (!payload.items || payload.items.length === 0) {

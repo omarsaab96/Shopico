@@ -154,7 +154,7 @@ export default function Checkout() {
   useEffect(() => {
     if (autoApplyDisabled || couponCode.trim()) return;
     if (!availableCoupons.length) return;
-    const sorted = [...availableCoupons].sort((a, b) => (b.discount || 0) - (a.discount || 0));
+    const sorted = availableCoupons.filter(coupon => !coupon.disabled).sort((a, b) => (b.discount || 0) - (a.discount || 0));
     const best = sorted[0];
     if (!best) return;
     setCouponCode(best.code || "");
@@ -273,8 +273,10 @@ export default function Checkout() {
                 key={c._id || c.code}
                 style={[
                   styles.couponPill,
+                  c.disabled && { opacity: 0.4 },
                   couponCode.trim().toUpperCase() === String(c.code || "").toUpperCase() && styles.couponPillActive,
                 ]}
+                disabled={Boolean(c.disabled)}
                 onPress={() => applyAvailableCoupon(c)}
               >
                 <Text style={styles.couponPillText}>{c.code}</Text>
