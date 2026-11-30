@@ -1655,7 +1655,7 @@ export default function Home() {
                     <Text style={styles.sheetLabel}>{t("sortBy") ?? "Sort by"}</Text>
                     <View style={styles.sheetPills}>
                       {[
-                        { id: "relevance", label: t("relevance") ?? "Relevance" },
+                        { id: "relevance", label: t("relevance") ?? "Newest first" },
                         { id: "priceAsc", label: t("priceLowHigh") ?? "Price: Low to High" },
                         { id: "priceDesc", label: t("priceHighLow") ?? "Price: High to Low" },
                       ].map((opt) => (

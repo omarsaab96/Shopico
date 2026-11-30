@@ -136,11 +136,11 @@ const CouponsPage = () => {
       discountValue: 10,
       freeDelivery: false,
       isActive: true,
-      restricted: true,
+      restricted: false,
       assignedUsers: [],
       assignedProducts: [],
       assignedMembershipLevels: [],
-      assignmentType: "RESTRICTED",
+      assignmentType: "PUBLIC",
       currencyId: primaryCurrencyId,
     });
     setFormError("");
@@ -164,17 +164,19 @@ const CouponsPage = () => {
     setSaving(true);
     try {
       const { assignmentType, ...rest } = draft;
+      const usageType = draft.orderNumber != null || (draft.orderNumber === undefined && draft.firstOrderOnly) ? "SINGLE" : draft.usageType;
       const restricted = assignmentType === "RESTRICTED";
       const payload = {
         ...rest,
+        usageType,
         code: draft.code?.toUpperCase(),
         expiresAt: toIso(draft.expiresAt),
         assignedUsers: assignmentType === "USERS" ? (draft.assignedUsers || []) : [],
         assignedProducts: assignmentType === "PRODUCTS" ? (draft.assignedProducts || []) : [],
         assignedMembershipLevels: assignmentType === "LEVELS" ? (draft.assignedMembershipLevels || []) : [],
         restricted,
-        maxUsesPerUser: draft.usageType === "MULTIPLE" ? draft.maxUsesPerUser : undefined,
-        maxUsesGlobal: draft.usageType === "MULTIPLE" ? draft.maxUsesGlobal : undefined,
+        maxUsesPerUser: usageType === "MULTIPLE" ? draft.maxUsesPerUser : undefined,
+        maxUsesGlobal: usageType === "MULTIPLE" ? draft.maxUsesGlobal : undefined,
         discountValue: draft.freeDelivery ? 0 : draft.discountValue,
         currencyId: !draft.freeDelivery && draft.discountType === "FIXED" ? (draft.currencyId || primaryCurrencyId) : undefined,
       };
@@ -232,9 +234,11 @@ const CouponsPage = () => {
     setSaving(true);
     try {
       const { assignmentType, ...rest } = editDraft;
+      const usageType = editDraft.orderNumber != null || (editDraft.orderNumber === undefined && editDraft.firstOrderOnly) ? "SINGLE" : editDraft.usageType;
       const restricted = assignmentType === "RESTRICTED";
       const payload = {
         ...rest,
+        usageType,
         _id: editingId,
         code: editDraft.code?.toUpperCase(),
         expiresAt: toIso(editDraft.expiresAt),
@@ -242,8 +246,8 @@ const CouponsPage = () => {
         assignedProducts: assignmentType === "PRODUCTS" ? (editDraft.assignedProducts || []) : [],
         assignedMembershipLevels: assignmentType === "LEVELS" ? (editDraft.assignedMembershipLevels || []) : [],
         restricted,
-        maxUsesPerUser: editDraft.usageType === "MULTIPLE" ? editDraft.maxUsesPerUser : undefined,
-        maxUsesGlobal: editDraft.usageType === "MULTIPLE" ? editDraft.maxUsesGlobal : undefined,
+        maxUsesPerUser: usageType === "MULTIPLE" ? editDraft.maxUsesPerUser : undefined,
+        maxUsesGlobal: usageType === "MULTIPLE" ? editDraft.maxUsesGlobal : undefined,
         discountValue: editDraft.freeDelivery ? 0 : editDraft.discountValue,
         currencyId: !editDraft.freeDelivery && editDraft.discountType === "FIXED" ? (editDraft.currencyId || primaryCurrencyId) : undefined,
       };
@@ -602,7 +606,7 @@ const CouponsPage = () => {
               <th>{t("assignedTo") || "Assigned to"}</th>
               <th>{t("assignedProducts") || "Products"}</th>
               <th>{t("assignedLevels") || "Levels"}</th>
-              <th>{t("restricted") || "Restricted"}</th>
+              <th>{t("restricted") || "Code only"}</th>
               <th>{t("enabled") || "Enabled"}</th>
               <th></th>
             </tr>
@@ -828,7 +832,7 @@ const CouponsPage = () => {
                     type="checkbox"
                     aria-describedby={`${editorFormId}-firstOrderHint`}
                     checked={modalDraft.orderNumber != null}
-                    onChange={(e) => setModalDraft({ ...modalDraft, firstOrderOnly: false, orderNumber: e.target.checked ? 1 : null })}
+                    onChange={(e) => setModalDraft({ ...modalDraft, firstOrderOnly: false, orderNumber: e.target.checked ? 1 : null, usageType: e.target.checked ? "SINGLE" : modalDraft.usageType })}
                   />
                   <label htmlFor={`${editorFormId}-firstOrderOnly`}>{t("onOrder")}</label>
                 </div>
@@ -858,7 +862,8 @@ const CouponsPage = () => {
                 <label style={{ marginBottom: 0, flex: 1 }}>
                   {t("usage") || "Usage"}
                   <select
-                    value={modalDraft.usageType || "SINGLE"}
+                    value={modalDraft.orderNumber != null ? "SINGLE" : modalDraft.usageType || "SINGLE"}
+                    disabled={modalDraft.orderNumber != null}
                     onChange={(e) => setModalDraft({ ...modalDraft, usageType: e.target.value as any })}
                   >
                     <option value="SINGLE">{t("singleUse") || "Single"}</option>
@@ -866,7 +871,7 @@ const CouponsPage = () => {
                   </select>
                 </label>
 
-                {modalDraft.usageType === "MULTIPLE" && (
+                {modalDraft.orderNumber == null && modalDraft.usageType === "MULTIPLE" && (
                   <>
                     <label style={{ flex: 1, marginBottom: 0 }}>
                       {t("maxUsesPerUser") || "Max per user"}
@@ -892,7 +897,7 @@ const CouponsPage = () => {
                 {t("assignmentType") || "Assignment"}
                 <div className="tab-row">
                   {(() => {
-                    const currentType = modalDraft.assignmentType || "RESTRICTED";
+                    const currentType = modalDraft.assignmentType || "PUBLIC";
                     return (["PUBLIC", "RESTRICTED", "USERS", "PRODUCTS", "LEVELS"] as const).map((type) => (
                       <button
                         key={type}
@@ -912,7 +917,7 @@ const CouponsPage = () => {
                         {type === "PUBLIC"
                           ? t("assignmentPublic")
                           : type === "RESTRICTED"
-                          ? (t("assignmentRestricted") || "Restricted")
+                          ? (t("assignmentRestricted") || "Code only")
                           : type === "USERS"
                             ? (t("assignmentUsers") || "Users")
                             : type === "PRODUCTS"
@@ -923,19 +928,19 @@ const CouponsPage = () => {
                   })()}
                 </div>
               </label>
-              {(modalDraft.assignmentType || "RESTRICTED") === "USERS" && (
+              {(modalDraft.assignmentType || "PUBLIC") === "USERS" && (
                 <label>
                   {t("assignmentUsers") || "Users"}
                   {renderUserSelect(modalDraft.assignedUsers, (ids) => setModalDraft({ ...modalDraft, assignedUsers: ids }), modalUserSearch, setModalUserSearch)}
                 </label>
               )}
-              {(modalDraft.assignmentType || "RESTRICTED") === "PRODUCTS" && (
+              {(modalDraft.assignmentType || "PUBLIC") === "PRODUCTS" && (
                 <label>
                   {t("assignedProducts") || "Products"}
                   {renderProductSelect(modalDraft.assignedProducts, (ids) => setModalDraft({ ...modalDraft, assignedProducts: ids }), modalProductSearch, setModalProductSearch)}
                 </label>
               )}
-              {(modalDraft.assignmentType || "RESTRICTED") === "LEVELS" && (
+              {(modalDraft.assignmentType || "PUBLIC") === "LEVELS" && (
                 <label>
                   {t("assignedLevels") || "Membership levels"}
                   {renderLevelSelect(modalDraft.assignedMembershipLevels, (ids) => setModalDraft({ ...modalDraft, assignedMembershipLevels: ids }), modalLevelSearch, setModalLevelSearch)}

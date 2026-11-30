@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { Request, Response } from "express";
+import { existsSync } from "fs";
 import mongoose, { Types } from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { Product } from "../models/Product";
@@ -8,7 +9,9 @@ import { listProducts, listAllProductsAdmin, listProductsAdminPaginated } from "
 let mongo: MongoMemoryServer;
 const branchId = new Types.ObjectId();
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create({ binary: { version: "8.0.17" } });
+  const installed = `${process.env.ProgramFiles || "C:/Program Files"}/MongoDB/Server/8.0/bin/mongod.exe`;
+  const systemBinary = process.env.MONGOMS_SYSTEM_BINARY || (process.platform === "win32" && existsSync(installed) ? installed : undefined);
+  mongo = await MongoMemoryServer.create({ binary: { systemBinary, version: "8.0.17" } });
   await mongoose.connect(mongo.getUri());
 }, 120000);
 afterAll(async () => { await mongoose.disconnect(); await mongo?.stop(); });
@@ -97,7 +100,7 @@ test("category pagination exposes all 565 eligible products beyond the legacy 10
   const createdAt = new Date("2026-01-01");
   await Product.insertMany(Array.from({ length: 565 }, (_, index) => ({
     branchId, barcode: `category-${index}`, name: `Category product ${index}`,
-    price: 10, categories: [category], images: [{ url: "https://example.com/product.jpg" }],
+    price: 10, categories: [category], images: [{ url: "https://example.com/product.jpg", fileId: "test-image" }],
     isPublic: true, isAvailable: true, createdAt,
   })));
   const ids: string[] = [];
@@ -109,4 +112,44 @@ test("category pagination exposes all 565 eligible products beyond the legacy 10
     ids.push(...result.items.map((item: any) => String(item._id)));
   }
   expect(new Set(ids).size).toBe(565);
+});
+
+
+test.each(["relevance", "priceAsc", "priceDesc"])("featured products take priority before pagination with %s sorting", async sort => {
+  await Product.deleteMany({});
+  const category = new Types.ObjectId();
+  await Product.insertMany([
+    { name: "Match featured cheap", price: 20, isFeatured: true, createdAt: new Date("2020-01-01") },
+    { name: "Match featured costly", price: 80, isFeatured: true, createdAt: new Date("2021-01-01") },
+    { name: "Match regular cheap", price: 1, createdAt: new Date("2025-01-01") },
+    { name: "Match regular costly", price: 99, createdAt: new Date("2026-01-01") },
+    { name: "Match hidden", price: 10, isFeatured: true, isPublic: false },
+    { name: "Match unavailable", price: 10, isFeatured: true, isAvailable: false },
+    { name: "Match out of range", price: 200, isFeatured: true },
+    { name: "No search match", price: 15, isFeatured: true },
+    { name: "Match other category", price: 15, isFeatured: true, categories: [] },
+    { name: "Match other branch", price: 15, isFeatured: true, branchId: new Types.ObjectId() },
+  ].map((row, index) => ({ branchId, barcode: `featured-${index}`, categories: [category], ...row })));
+  const query = { sort, category: String(category), q: "^Match", priceBelow: "100", page: "1", limit: "2" };
+  const first = await list(query);
+  expect(first.total).toBe(4);
+  expect(first.items.every((item: any) => item.isFeatured)).toBe(true);
+  expect(names(first.items)).toEqual(sort === "priceAsc" ? ["Match featured cheap", "Match featured costly"] : ["Match featured costly", "Match featured cheap"]);
+  const second = await list({ ...query, page: "2" });
+  expect(second.items.every((item: any) => !item.isFeatured)).toBe(true);
+  expect(second.hasMore).toBe(false);
+  expect(first.items[0]).not.toHaveProperty("_featuredPriority");
+});
+
+test("default home, category, search and unpaginated requests prioritize featured products", async () => {
+  const category = new Types.ObjectId();
+  await Product.collection.updateOne({ name: "Cheap" }, { $set: { isFeatured: true, categories: [category], createdAt: new Date("2020-01-01") } });
+  await Product.collection.updateOne({ name: "Expensive" }, { $set: { categories: [category], createdAt: new Date("2030-01-01") } });
+  const queries: Record<string, string>[] = [{}, { page: "1" }, { page: "1", category: String(category) }, { page: "1", q: "Cheap|Expensive" }];
+  for (const query of queries) {
+    const result = await list(query);
+    expect((Array.isArray(result) ? result : result.items)[0].name).toBe("Cheap");
+  }
+  await Product.updateOne({ name: "Cheap" }, { $set: { isFeatured: false } });
+  expect((await list({ page: "1" })).items[0].name).toBe("Expensive");
 });

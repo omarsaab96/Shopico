@@ -174,3 +174,12 @@ test('Existing public coupon reopens with Public assignment selected', () => {
   startEdit({ _id: 'restricted', restricted: true });
   assert.equal(captured.assignmentType, 'RESTRICTED');
 });
+
+
+test('On order forces Single usage and drops multiple-use limits when saved', async () => {
+  const { state, run } = setup('Coupons', { editDraft: { ...drafts.Coupons, orderNumber: 10, usageType: 'MULTIPLE', maxUsesPerUser: 3, maxUsesGlobal: 100 } });
+  await run();
+  assert.equal(state.calls[0].usageType, 'SINGLE');
+  assert.equal(state.calls[0].maxUsesPerUser, undefined);
+  assert.equal(state.calls[0].maxUsesGlobal, undefined);
+});

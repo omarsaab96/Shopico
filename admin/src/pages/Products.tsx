@@ -801,6 +801,7 @@ const ProductsPage = () => {
       price: p.price,
       isAvailable: p.isAvailable,
       isPublic: p.isPublic !== false,
+      isFeatured: Boolean(p.isFeatured),
       images: p.images || [],
       variants: p.variants || [],
       categories: Array.isArray(p.categories) ? p.categories.map((c) => (typeof c === "string" ? c : c._id)) : [],
@@ -1256,7 +1257,7 @@ const ProductsPage = () => {
                       <div className="defaultImage"><img src="productIcon.png" alt="" className="medium" /></div>
                     )}
                   </td>
-                  <td>{product.name}</td>
+                  <td>{product.name}{product.isFeatured && <div className="muted">{t("featuredProduct")}</div>}</td>
                   <td>{product.description || "-"}</td>
                   <td>{product.barcode || "-"}</td>
                   <td>{getCategoryLabels(product.categories)}</td>
@@ -1357,6 +1358,10 @@ const ProductsPage = () => {
                   <div className="checkboxContainer">
                     <input id="editProductisAvailable" type="checkbox" checked={Boolean(productDraft.isAvailable)} onChange={(e) => setProductDraft({ ...productDraft, isAvailable: e.target.checked })} />
                     <label htmlFor="editProductisAvailable">{t("available")}</label>
+                  </div>
+                  <div className="checkboxContainer">
+                    <input id="editProductisFeatured" type="checkbox" checked={Boolean(productDraft.isFeatured)} onChange={(e) => setProductDraft({ ...productDraft, isFeatured: e.target.checked })} />
+                    <label htmlFor="editProductisFeatured">{t("featuredProduct")}</label>
                   </div>
                   <div className="checkboxContainer">
                     <input id="editProductisPublic" type="checkbox" checked={productDraft.isPublic !== false} onChange={(e) => setProductDraft({ ...productDraft, isPublic: e.target.checked })} />

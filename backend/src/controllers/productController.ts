@@ -73,56 +73,39 @@ export const listProducts = catchAsync(async (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid product sort" });
   }
 
-  if (sort === "priceAsc" || sort === "priceDesc" || below !== undefined || above !== undefined) {
-    // Aggregation does not cast branch/category IDs. Reuse Mongoose's query casting.
-    const match = Product.find(filter).cast(Product);
-    const pipeline: PipelineStage[] = [
-      { $match: match },
-      { $set: { _displayPrice: { $multiply: [
-        { $cond: ["$isPromoted", { $ifNull: ["$promoPrice", "$price"] }, "$price"] },
-        { $cond: [{ $in: ["$unit", ["g", "ml"]] }, 100, 1] },
-      ] } } },
-    ];
-    if (below !== undefined || above !== undefined) {
-      pipeline.push({ $match: { _displayPrice: {
-        ...(below !== undefined ? { $lt: below } : {}),
-        ...(above !== undefined ? { $gt: above } : {}),
-      } } });
-    }
-    const ordering: Record<string, 1 | -1> = sort === "priceAsc" || sort === "priceDesc"
-      ? { _displayPrice: sort === "priceAsc" ? 1 : -1, _id: -1 }
-      : { createdAt: -1, _id: -1 };
-    pipeline.push({ $facet: {
-      items: [
-        { $sort: ordering },
-        ...(shouldPaginate ? [{ $skip: (page - 1) * limit }] : []),
-        { $limit: shouldPaginate ? limit : 100 },
-        { $unset: "_displayPrice" },
-      ],
-      count: [{ $count: "total" }],
-    } });
-    const [result] = await Product.aggregate(pipeline);
-    const items = await Product.populate(result.items as IProduct[], { path: "categories" });
-    const total = result.count[0]?.total || 0;
-    return sendSuccess(res, shouldPaginate
-      ? { items, total, page, limit, hasMore: (page - 1) * limit + items.length < total }
-      : items);
+  // Aggregation does not cast branch/category IDs. Reuse Mongoose's query casting.
+  const match = Product.find(filter).cast(Product);
+  const pipeline: PipelineStage[] = [
+    { $match: match },
+    { $set: { _featuredPriority: { $cond: [{ $eq: ["$isFeatured", true] }, 1, 0] }, _displayPrice: { $multiply: [
+      { $cond: ["$isPromoted", { $ifNull: ["$promoPrice", "$price"] }, "$price"] },
+      { $cond: [{ $in: ["$unit", ["g", "ml"]] }, 100, 1] },
+    ] } } },
+  ];
+  if (below !== undefined || above !== undefined) {
+    pipeline.push({ $match: { _displayPrice: {
+      ...(below !== undefined ? { $lt: below } : {}),
+      ...(above !== undefined ? { $gt: above } : {}),
+    } } });
   }
-
-  if (shouldPaginate) {
-    const total = await Product.countDocuments(filter);
-    const items = await Product.find(filter)
-      .populate("categories")
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean();
-    const hasMore = (page - 1) * limit + items.length < total;
-    return sendSuccess(res, { items, total, page, limit, hasMore });
-  }
-
-  const products = await Product.find(filter).populate("categories").limit(100);
-  sendSuccess(res, products);
+  const ordering: Record<string, 1 | -1> = sort === "priceAsc" || sort === "priceDesc"
+    ? { _featuredPriority: -1, _displayPrice: sort === "priceAsc" ? 1 : -1, _id: -1 }
+    : { _featuredPriority: -1, createdAt: -1, _id: -1 };
+  pipeline.push({ $facet: {
+    items: [
+      { $sort: ordering },
+      ...(shouldPaginate ? [{ $skip: (page - 1) * limit }] : []),
+      { $limit: shouldPaginate ? limit : 100 },
+      { $unset: ["_displayPrice", "_featuredPriority"] },
+    ],
+    count: [{ $count: "total" }],
+  } });
+  const [result] = await Product.aggregate(pipeline);
+  const items = await Product.populate(result.items as IProduct[], { path: "categories" });
+  const total = result.count[0]?.total || 0;
+  return sendSuccess(res, shouldPaginate
+    ? { items, total, page, limit, hasMore: (page - 1) * limit + items.length < total }
+    : items);
 });
 
 export const listAllProductsAdmin = catchAsync(async (req, res) => {

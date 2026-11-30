@@ -47,6 +47,7 @@ export interface ProductVariant {
 }
 
 export interface Product {
+  isFeatured?: boolean;
   unit?: ProductUnit;
   unitLabel?: string;
   _id: string;
