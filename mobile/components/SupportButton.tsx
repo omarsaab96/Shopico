@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { Alert, Linking, StyleSheet, TouchableOpacity } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Text from "./Text";
 import api from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -9,7 +9,7 @@ import { useI18n } from "../lib/i18n";
 export default function SupportButton({ branchId }: { branchId?: string }) {
   const [contact, setContact] = useState<{ branchId: string; phone: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const { t, isRTL } = useI18n();
+  const { t } = useI18n();
 
   useFocusEffect(useCallback(() => {
     let cancelled = false;
@@ -25,7 +25,7 @@ export default function SupportButton({ branchId }: { branchId?: string }) {
     return () => { cancelled = true; };
   }, [branchId]));
 
-  const callSupport = async () => {
+  const openSupport = async () => {
     if (loading) return;
     setLoading(true);
     let phone = contact?.branchId === branchId ? contact?.phone || "" : "";
@@ -43,14 +43,15 @@ export default function SupportButton({ branchId }: { branchId?: string }) {
           phone = res.data.data?.find((branch: { _id: string; phone?: string }) => branch._id === branchId)?.phone?.trim() || "";
         }
       }
-      if (!phone) {
+      const whatsappNumber = phone.replace(/\D/g, "").replace(/^00/, "");
+      if (!whatsappNumber) {
         Alert.alert(t("needSupport"), t("supportUnavailable"));
         return;
       }
       try {
-        await Linking.openURL(`tel:${phone.replace(/[^+0-9]/g, "")}`);
+        await Linking.openURL(`https://wa.me/${whatsappNumber}`);
       } catch {
-        Alert.alert(t("needSupport"), `${t("supportCallFailed")} ${phone}`);
+        Alert.alert(t("needSupport"), `${t("supportWhatsAppFailed")} ${phone}`);
       }
     } catch {
       Alert.alert(t("needSupport"), t("supportUnavailable"));
@@ -62,14 +63,14 @@ export default function SupportButton({ branchId }: { branchId?: string }) {
   return (
     <TouchableOpacity
       style={[styles.button]}
-      onPress={callSupport}
+      onPress={openSupport}
       disabled={loading}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={t("needSupport")}
       accessibilityState={{ disabled: loading }}
     >
-      <Feather name="phone" size={16} color="#fff" />
+      <FontAwesome name="whatsapp" size={16} color="#fff" />
       <Text weight="bold" style={styles.label}>{t("needSupport")}</Text>
     </TouchableOpacity>
   );

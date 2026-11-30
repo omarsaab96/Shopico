@@ -168,7 +168,7 @@ const SettingsPage = () => {
         <Card title={t("settings.operational")} subTitle="">
           <label>
             {t("shamCashWalletAddress")}
-            <input dir="ltr" value={settings.shamCashWalletAddress || ""} required maxLength={200}
+            <input dir="ltr" style={{ textAlign: lang === "ar" ? "right" : "left" }} value={settings.shamCashWalletAddress || ""} required maxLength={200}
               onChange={e => setSettings({ ...settings, shamCashWalletAddress: e.target.value })} disabled={!canManage} />
           </label>
           <div>
@@ -215,6 +215,7 @@ const SettingsPage = () => {
             <input
               type="tel"
               dir="ltr"
+              style={{ textAlign: lang === "ar" ? "right" : "left" }}
               value={settings.supportPhone || ""}
               onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
               pattern="[+0-9 ()-]*"
