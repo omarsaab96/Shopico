@@ -1,3 +1,7 @@
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
+import DraggableCategoryRow from "../components/DraggableCategoryRow";
 import ModalSurface from "../components/ModalSurface";
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
@@ -15,6 +19,11 @@ const uploadUrl = import.meta.env.VITE_IMAGEKIT_UPLOAD_URL;
 
 const CategoriesPage = () => {
   const editorFormId = useId();
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [filtered, setFiltered] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const [categories, setCategories] = useState<Category[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterHasImage, setFilterHasImage] = useState<"" | HasImageFilter>("");
@@ -45,6 +54,7 @@ const CategoriesPage = () => {
     try {
       const data = await fetchCategories(params);
       setCategories(data);
+      setFiltered(Boolean(params?.q || params?.hasImage));
     } finally {
       setLoading(false);
     }
@@ -54,6 +64,28 @@ const CategoriesPage = () => {
     if (!selectedBranchId) return;
     load(getFilterParams());
   }, [selectedBranchId]);
+
+  const draggedCategory = categories.find(category => category._id === draggedId);
+
+  const reorder = async ({ active, over }: DragEndEvent) => {
+    setDraggedId(null);
+    if (!canManage || reordering || loading || filtered || !over || active.id === over.id) return;
+    const from = categories.findIndex(category => category._id === active.id);
+    const to = categories.findIndex(category => category._id === over.id);
+    if (from < 0 || to < 0) return;
+    const previous = categories;
+    const next = [...categories];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    setCategories(next);
+    setReordering(true);
+    setOrderError("");
+    try {
+      await api.put("/categories/reorder", { branchId: selectedBranchId, categoryIds: next.map(category => category._id) });
+    } catch (err: any) {
+      setCategories(previous);
+      setOrderError(err?.response?.data?.message || t("categoryOrderError"));
+    } finally { setReordering(false); }
+  };
 
   const uploadToImageKit = async (
     file: File,
@@ -215,9 +247,12 @@ const CategoriesPage = () => {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             <select className="filter-select" value={filterHasImage} onChange={(e) => setFilterHasImage(e.target.value as "" | HasImageFilter)}>
-              <option value="">{t("hasImageAll") === "hasImageAll" ? "Has image: All" : t("hasImageAll")}</option>
-              <option value="yes">{t("hasImageYes") === "hasImageYes" ? "Has image: Yes" : t("hasImageYes")}</option>
-              <option value="no">{t("hasImageNo") === "hasImageNo" ? "Has image: No" : t("hasImageNo")}</option>
+              {/* <option value="">{t("hasImageAll") === "hasImageAll" ? "With image" : t("hasImageAll")}</option>
+              <option value="yes">{t("hasImageYes") === "hasImageYes" ? "Yes" : t("hasImageYes")}</option>
+              <option value="no">{t("hasImageNo") === "hasImageNo" ? "No" : t("hasImageNo")}</option> */}
+              <option value="">{t("withImages")}</option>
+              <option value="yes">{t("yes")}</option>
+              <option value="no">{t("no")}</option>
             </select>
             <button className="primary" type="submit">
               {t("filter")}
@@ -233,9 +268,16 @@ const CategoriesPage = () => {
           )}
         </div>
 
+        {canManage && <p className="muted" role="status">{t(reordering ? "saving" : filtered ? "categoryOrderClearFilters" : "categoryOrderHint")}</p>}
+        {orderError && <div className="error" role="alert">{orderError}</div>}
+        <DndContext sensors={sensors} collisionDetection={closestCenter}
+          onDragStart={({ active }) => setDraggedId(String(active.id))}
+          onDragCancel={() => setDraggedId(null)} onDragEnd={reorder}>
+        <SortableContext items={categories.map(category => category._id)} strategy={verticalListSortingStrategy}>
         <table className="table">
           <thead>
             <tr>
+              <th aria-label={t("categoryDragHandle")}></th>
               <th>{t("image")}</th>
               <th>{t("name")}</th>
               <th>{t("description")}</th>
@@ -247,6 +289,7 @@ const CategoriesPage = () => {
             {loading ? (
               Array.from({ length: 6 }).map((_, idx) => (
                 <tr key={`skeleton-${idx}`} className="productRow">
+                  <td />
                   <td className="prodImgCell">
                     <div className="skeleton-block" style={{ width: 40, height: 40 }} />
                   </td>
@@ -258,11 +301,11 @@ const CategoriesPage = () => {
               ))
             ) : categories.length == 0 ? (
               <tr>
-                <td colSpan={5} className="muted">{t("noCategories")}</td>
+                <td colSpan={6} className="muted">{t("noCategories")}</td>
               </tr>
             ) : (
               categories.map((cat) => (
-                <tr key={cat._id} className="productRow">
+                <DraggableCategoryRow key={cat._id} id={cat._id} disabled={!canManage || reordering || loading || filtered} label={`${t("categoryDragHandle")}: ${cat.name}`}>
                   <td className="prodImgCell">
                     {cat.imageUrl ? <div className="listImage"><img src={cat.imageUrl} alt={cat.name} /></div>
                       : <div className="defaultImage"><img src="categoryIcon.png" alt="" className="small" /></div>}
@@ -274,11 +317,24 @@ const CategoriesPage = () => {
                     <button className="primary mr-10" type="button" onClick={() => startEdit(cat)}>{t("edit")}</button>
                     <button className="ghost-btn danger" type="button" onClick={async () => (await confirmDelete(t)) && api.delete(`/categories/${cat._id}`).then(() => load(getFilterParams()))}>{t("delete")}</button>
                   </div>}</td>
-                </tr>
+                </DraggableCategoryRow>
               ))
             )}
           </tbody>
         </table>
+        </SortableContext>
+        <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
+          {draggedCategory ? <div className="category-drag-ghost" aria-hidden="true">
+            <span className="category-ghost-grip">&#8942;&#8942;</span>
+            <img src={draggedCategory.imageUrl || "categoryIcon.png"} alt="" />
+            <div className="category-ghost-copy">
+              <strong>{draggedCategory.name}</strong>
+              {draggedCategory.description && <span>{draggedCategory.description}</span>}
+            </div>
+            <span className="category-ghost-count">{t("categoryItemCount")}: {draggedCategory.productCount ?? 0}</span>
+          </div> : null}
+        </DragOverlay>
+        </DndContext>
       </Card>
 
       {imageEditor && (

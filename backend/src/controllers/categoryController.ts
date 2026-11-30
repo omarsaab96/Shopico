@@ -1,5 +1,5 @@
 import { catchAsync } from "../utils/catchAsync";
-import { categorySchema } from "../validators/categoryValidators";
+import { categoryReorderSchema, categorySchema } from "../validators/categoryValidators";
 import { Types } from "mongoose";
 import { Product } from "../models/Product";
 import { Category } from "../models/Category";
@@ -34,7 +34,7 @@ export const getCategories = catchAsync(async (req, res) => {
       filter.$or = searchFilter;
     }
   }
-  const categories = await Category.find(filter);
+  const categories = await Category.find(filter).sort({ sortOrder: 1, _id: 1 });
   const counts = await Product.aggregate([
     { $match: { branchId: new Types.ObjectId(String(branchId)) } },
     { $project: { categories: { $setUnion: ["$categories", []] } } },
@@ -48,7 +48,8 @@ export const getCategories = catchAsync(async (req, res) => {
 export const createCategory = catchAsync(async (req, res) => {
   const payload = categorySchema.parse(req.body);
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
-  const category = await Category.create({ ...payload, branchId: req.branchId });
+  const last = await Category.findOne({ branchId: req.branchId }).sort({ sortOrder: -1 }).select("sortOrder");
+  const category = await Category.create({ ...payload, branchId: req.branchId, sortOrder: (last?.sortOrder || 0) + 1 });
   sendSuccess(res, category, "Category created", 201);
 });
 
@@ -69,4 +70,19 @@ export const deleteCategory = catchAsync(async (req, res) => {
   const deleted = await Category.findOneAndDelete({ _id: req.params.id, branchId: req.branchId });
   if (!deleted) return res.status(404).json({ success: false, message: "Category not found" });
   sendSuccess(res, deleted, "Category deleted");
+});
+
+export const reorderCategories = catchAsync(async (req, res) => {
+  const { categoryIds, branchId } = categoryReorderSchema.parse(req.body);
+  if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
+  if (branchId !== String(req.branchId)) return res.status(409).json({ success: false, message: "Branch changed. Refresh categories before reordering" });
+  const categories = await Category.find({ branchId: req.branchId }).select("_id");
+  const existing = new Set(categories.map(category => String(category._id)));
+  if (categoryIds.length !== existing.size || categoryIds.some(id => !existing.has(id))) {
+    return res.status(409).json({ success: false, message: "Category list changed. Refresh before reordering" });
+  }
+  if (categoryIds.length) await Category.bulkWrite(categoryIds.map((id, sortOrder) => ({
+    updateOne: { filter: { _id: new Types.ObjectId(id), branchId }, update: { $set: { sortOrder } } },
+  })));
+  sendSuccess(res, { categoryIds }, "Category order saved");
 });

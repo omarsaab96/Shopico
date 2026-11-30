@@ -20,6 +20,7 @@ export interface ApiUser {
 }
 
 export interface Category {
+  sortOrder?: number;
   productCount?: number;
   _id: string;
   name: string;

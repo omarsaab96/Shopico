@@ -3868,3 +3868,42 @@ dialog[open]::backdrop {
 .nopadding {
   padding: 0 !important;
 }
+
+/* Sortable categories keep a full-height slot beneath the floating preview. */
+.category-sortable-row { position: relative; }
+.category-sortable-row > td { background: var(--bg-card); }
+.category-drag-handle { touch-action: none; cursor: grab; }
+.category-drag-handle:active { cursor: grabbing; }
+.category-drag-handle:disabled { cursor: default; }
+.category-drop-gap > td {
+  background: color-mix(in srgb, var(--orange-500) 10%, var(--bg-card));
+  /* border-top: 2px dashed var(--orange-500); */
+  /* border-bottom: 2px dashed var(--orange-500); */
+}
+/* .category-drop-gap > td:first-child { border-inline-start: 2px dashed var(--orange-500); } */
+/* .category-drop-gap > td:last-child { border-inline-end: 2px dashed var(--orange-500); } */
+.category-drop-gap > td > * { visibility: hidden; }
+.category-drop-gap { color: transparent; }
+.category-drag-ghost {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 12px 20px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--orange-500);
+  border-radius: 12px;
+  box-shadow: 0 18px 44px #0003, 0 4px 12px #0002;
+  cursor: grabbing;
+  pointer-events: none;
+}
+.category-drag-ghost img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
+.category-ghost-grip { color: var(--orange-500); }
+.category-ghost-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.category-ghost-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gray-600); font-size: 13px; }
+.category-ghost-count { color: var(--gray-600); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) {
+  .category-sortable-row { transition: none !important; }
+}
