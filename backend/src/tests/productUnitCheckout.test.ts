@@ -470,11 +470,12 @@ test("first-order coupon includes customers registered after it was created and 
   const newcomer = await User.create({ name: "New buyer", email: "future@test.com", role: "customer", branchIds: [branchId] });
   const payload = { address: "Test", lat: 0, lng: 0, paymentMethod: "CASH_ON_DELIVERY" as const, items: inputs(), couponCodes: ["WELCOME"] };
   expect(await createOrder(newcomer._id, branchId, payload)).toMatchObject({ couponDiscount: 10, total: 195 });
+  await Order.updateMany({ user: newcomer._id }, { status: "DELIVERED" });
   await expect(createOrder(newcomer._id, branchId, payload)).rejects.toMatchObject({ status: 400, message: "Coupon is only available for your first order" });
   expect(await Order.countDocuments({ user: newcomer._id })).toBe(1);
 });
 
-test.each(["PENDING", "DELIVERED", "CANCELLED"])("first-order coupon excludes customers with a previous %s order in another branch", async status => {
+test.each(["DELIVERED"])("first-order coupon excludes customers with a previous %s order in another branch", async status => {
   await Coupon.create({ branchId, code: "FIRST", discountType: "PERCENT", discountValue: 10, firstOrderOnly: true });
   await Order.create({ user: userId, branchId: new Types.ObjectId(), status, paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] });
   const req = { branchId, user: { _id: userId }, body: { code: "FIRST", items: inputs(), subtotal: 205, currencyId: String(currencyId) } } as unknown as Request;
@@ -508,6 +509,7 @@ test.each([8, 9, 10])("order-ten coupons check previous count %i before creating
     await Settings.create({ branchId, deliveryFreeKm: 0, deliveryRatePerKm: 5, allowMultipleCoupons: true });
     vi.mocked(getRouteDistanceKm).mockResolvedValue(2);
     expect(await submit(inputs(), "CASH_ON_DELIVERY", ["TENTH", "TENTHDELIVERY"])).toMatchObject({ total: 195, deliveryDiscount: 10 });
+    await Order.updateMany({ user: userId }, { status: "DELIVERED" });
     await expect(submit(inputs(), "WALLET", ["TENTH"])).rejects.toMatchObject({ status: 400, message: "Coupon is only available for order number 10" });
   } else {
     expect(res.status).toHaveBeenCalledWith(400);
@@ -519,6 +521,24 @@ test.each([8, 9, 10])("order-ten coupons check previous count %i before creating
 test("explicit order-one coupon works with zero existing orders and disabling it removes the condition", async () => {
   const coupon = await Coupon.create({ branchId, code: "ORDERONE", discountType: "PERCENT", discountValue: 10, orderNumber: 1, usageType: "MULTIPLE", firstOrderOnly: true });
   expect(await submit(inputs(), "CASH_ON_DELIVERY", [coupon.code])).toMatchObject({ couponDiscount: 20.5 });
+  await Order.updateMany({ user: userId }, { status: "DELIVERED" });
   await Coupon.updateOne({ _id: coupon._id }, { orderNumber: null });
   expect(await submit(inputs(), "CASH_ON_DELIVERY", [coupon.code])).toMatchObject({ couponDiscount: 20.5 });
+});
+
+
+test("order 16 personal coupon appears with 15 delivered orders despite cancelled and unfinished orders", async () => {
+  const history = [...Array(15).fill("DELIVERED"), "CANCELLED", "PENDING", "PROCESSING", "SHIPPING"];
+  await Order.insertMany(history.map(status => ({ user: userId, branchId, status, paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] })));
+  await Coupon.create({ branchId, code: "OMAR16", discountType: "PERCENT", discountValue: 10, orderNumber: 16, assignedUsers: [userId], restricted: false, usageType: "SINGLE" });
+  const req = { branchId, user: { _id: userId }, body: { code: "OMAR16", items: inputs(), subtotal: 205, currencyId: String(currencyId) } } as unknown as Request;
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  const next = vi.fn();
+  await listAvailableCoupons(req, res as unknown as Response, next);
+  expect(res.json.mock.calls[0][0].data).toEqual(expect.arrayContaining([expect.objectContaining({ code: "OMAR16", discount: 20.5, disabled: false })]));
+  await validateCoupon(req, res as unknown as Response, next);
+  expect(res.status).not.toHaveBeenCalledWith(400);
+  expect(await submit(inputs(), "CASH_ON_DELIVERY", ["OMAR16"])).toMatchObject({ subtotal: 205, couponDiscount: 20.5, total: 184.5 });
+  await expect(submit(inputs(), "CASH_ON_DELIVERY", ["OMAR16"])).rejects.toMatchObject({ status: 400, message: "Coupon already used" });
+  expect(next).not.toHaveBeenCalled();
 });
