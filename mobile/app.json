@@ -17,7 +17,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#fe4c02"
+      "backgroundColor": "#ffffff"
     },
     "ios": {
       "bundleIdentifier": "app.omarsaab96.shopico",
