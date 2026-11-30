@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import mongoose, { Types } from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { Product } from "../models/Product";
-import { listProducts } from "../controllers/productController";
+import { listProducts, listAllProductsAdmin, listProductsAdminPaginated } from "../controllers/productController";
 
 let mongo: MongoMemoryServer;
 const branchId = new Types.ObjectId();
@@ -37,6 +37,22 @@ const list = async (query: Record<string, string>) => {
   return res.json.mock.calls[0][0].data;
 };
 const names = (items: any[]) => items.map(item => item.name);
+
+test.each([listAllProductsAdmin, listProductsAdminPaginated])("admin availability filter supports yes, no and all with branch isolation", async handler => {
+  const run = async (query: Record<string, string>) => {
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+    const next = vi.fn();
+    await handler({ branchId: String(branchId), query } as unknown as Request, res as unknown as Response, next);
+    expect(next).not.toHaveBeenCalled();
+    const data = res.json.mock.calls[0][0].data;
+    if (!Array.isArray(data)) expect(data.total).toBe(data.items.length);
+    return Array.isArray(data) ? data : data.items;
+  };
+  expect(names(await run({ isAvailable: "false", includeUnavailable: "true" }))).toEqual(["Unavailable"]);
+  expect(await run({ isAvailable: "true", includeUnavailable: "true" })).toHaveLength(9);
+  expect(await run({ includeUnavailable: "true" })).toHaveLength(10);
+  expect(await run({ isAvailable: "false", isPublic: "false", includeUnavailable: "true" })).toHaveLength(0);
+});
 
 test("price sorting runs before pagination using promotions and displayed unit quantities", async () => {
   const first = await list({ sort: "priceAsc", page: "1", limit: "3" });

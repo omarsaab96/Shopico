@@ -56,6 +56,7 @@ export default function CategoryDetail() {
   const insets = useSafeAreaInsets();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [loadedProductQuery, setLoadedProductQuery] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategoryId, setActiveCategoryId] = useState(id);
   const [categoryName, setCategoryName] = useState("");
@@ -113,21 +114,29 @@ export default function CategoryDetail() {
   }, [search]);
 
   useEffect(() => {
+    let active = true;
     const query = debouncedSearch
       ? `/products?q=${encodeURIComponent(debouncedSearch)}&category=${activeCategoryId}`
       : `/products?category=${activeCategoryId}`;
 
     setProductsLoading(true);
+    setLoadedProductQuery(null);
     setSearching(Boolean(debouncedSearch));
     setProducts([]);
     api
       .get(query)
-      .then((res) => setProducts(res.data.data || []))
-      .catch(() => setProducts([]))
+      .then((res) => {
+        if (!active) return;
+        setProducts(res.data.data || []);
+        setLoadedProductQuery(`${activeCategoryId}:${debouncedSearch}`);
+      })
+      .catch(() => { if (active) setProducts([]); })
       .finally(() => {
+        if (!active) return;
         setSearching(false);
         setProductsLoading(false);
       });
+    return () => { active = false; };
   }, [activeCategoryId, debouncedSearch]);
 
   useEffect(() => {
@@ -338,6 +347,10 @@ export default function CategoryDetail() {
 
       {renderCategoryBand()}
 
+      <Text style={styles.itemCount} accessibilityLiveRegion="polite">
+        {t("categoryItemCount")}: {loadedProductQuery === `${activeCategoryId}:${debouncedSearch}` && search.trim() === debouncedSearch ? products.length : "…"}
+      </Text>
+
       <View style={styles.contentWrap}>
         <FlatList
           data={products}
@@ -388,9 +401,16 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean, insets: any
       fontSize: 22,
       fontWeight: "900",
       color: palette.text,
-      marginBottom: 12,
+      marginBottom: 4,
       textAlign: align,
       lineHeight: 28
+    },
+    itemCount: {
+      color: palette.muted,
+      fontSize: 13,
+      textAlign: align,
+      marginBottom: 12,
+      fontWeight:700
     },
     iconButton: {
       width: 42,

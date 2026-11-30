@@ -50,6 +50,7 @@ const ProductsPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
   const [filterHasImage, setFilterHasImage] = useState<"" | HasImageFilter>("");
+  const [filterIsAvailable, setFilterIsAvailable] = useState<"" | "true" | "false">("");
   const [filterIsPublic, setFilterIsPublic] = useState<"" | "true" | "false">("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<Product>>({});
@@ -154,12 +155,13 @@ const ProductsPage = () => {
     q: searchTerm.trim() || undefined,
     category: filterCategory || undefined,
     hasImage: filterHasImage || undefined,
+    isAvailable: filterIsAvailable === "" ? undefined : filterIsAvailable === "true",
     isPublic: filterIsPublic === "" ? undefined : filterIsPublic === "true",
     includeUnavailable: true,
   });
 
   const loadProducts = async (
-    params?: { q?: string; category?: string; hasImage?: HasImageFilter; isPublic?: boolean; includeUnavailable?: boolean },
+    params?: { q?: string; category?: string; hasImage?: HasImageFilter; isPublic?: boolean; isAvailable?: boolean; includeUnavailable?: boolean },
     nextPage?: number,
     nextLimit?: number
   ) => {
@@ -226,6 +228,7 @@ const ProductsPage = () => {
     setFilterCategory("");
     setFilterHasImage("");
     setFilterIsPublic("");
+    setFilterIsAvailable("");
     loadProducts({ includeUnavailable: true }, 1, limit);
   };
 
@@ -1065,6 +1068,16 @@ const ProductsPage = () => {
               onChange={(e) => setFilterIsPublic(e.target.value as "" | "true" | "false")}
             >
               <option value="">{t("publicFilterAll")}</option>
+              <option value="true">{t("yes")}</option>
+              <option value="false">{t("no")}</option>
+            </select>
+            <select
+              className="filter-select"
+              aria-label={t("isAvailable")}
+              value={filterIsAvailable}
+              onChange={(e) => setFilterIsAvailable(e.target.value as "" | "true" | "false")}
+            >
+              <option value="">{t("availableFilterAll")}</option>
               <option value="true">{t("yes")}</option>
               <option value="false">{t("no")}</option>
             </select>
