@@ -53,7 +53,7 @@ export function CartCouponProvider({ children }: { children: ReactNode }) {
         api.post("/coupons/available", {
           items: cart.map(({ price, ...item }) => item), subtotal, deliveryFee: 0, currencyId,
         }),
-        api.get("/points/coupons"),
+        api.get("/points/coupons").catch(() => ({ data: { data: [] } })),
       ]).then(([available, personal]) => {
         if (cancelled) return;
         const offer = closestCartCoupon(resolveCartCouponOffers(available.data.data || [], personal.data.data || [], subtotal));

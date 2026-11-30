@@ -37,11 +37,14 @@ export default function CartCouponTeaser({ active, refreshing = false, floating 
 
   // Keep an existing floating teaser mounted as screens blur during navigation.
   if ((!active && !floating) || !userId || (!offer && (!loading || floating))) return null;
-  const progress = offer ? Math.max(0, Math.min(1, (offer.discount - offer.amountToUnlock) / offer.discount)) : 0;
+  const threshold = Math.max(offer?.minimumOrderAmount || 0, offer?.discountType === "FIXED" && !offer.freeDelivery ? offer.discount : 0);
+  const progress = offer && threshold > 0 ? Math.max(0, Math.min(1, (threshold - offer.amountToUnlock) / threshold)) : 0;
   const message = offer ? t(offer.requiresEligibleProducts ? "cartCouponTeaserProducts" : "cartCouponTeaser")
     .replace("{amount}", `\u2068${formatMoney(offer.amountToUnlock, selectedCurrency)}\u2069`) : "";
 
-  const discountLabel = offer ? `${t("discount")}: \u2068${formatMoney(offer.discount, selectedCurrency)}\u2069` : " ";
+  const percentageOffer = offer?.discountType === "PERCENT" && !offer.freeDelivery;
+  const benefit = offer?.freeDelivery ? t("freeDelivery") : percentageOffer ? `${offer?.discountValue || 0}%` : offer ? formatMoney(offer.discount, selectedCurrency) : " ";
+  const discountLabel = offer?.freeDelivery ? benefit : `${t("discount")}: \u2068${benefit}\u2069`;
 
   return (
     <Animated.View entering={animatePopup ? FadeInDown.duration(300).reduceMotion(ReduceMotion.System) : undefined}
@@ -70,7 +73,9 @@ export default function CartCouponTeaser({ active, refreshing = false, floating 
                   {offer ? formatMoney(offer.discount, selectedCurrency) : " "}
                 </Text> */}
 
-                <Money style={{ fontWeight: "900", color: palette.accent, fontSize: 12, lineHeight: 18 }} amount={Number(offer?.discount)} currency={selectedCurrency} />
+                {percentageOffer || offer?.freeDelivery ? (
+                  <Text weight="bold" style={{ color: palette.accent, fontSize: 12, lineHeight: 18 }}>{benefit}</Text>
+                ) : <Money style={{ fontWeight: "900", color: palette.accent, fontSize: 12, lineHeight: 18 }} amount={Number(offer?.discount)} currency={selectedCurrency} />}
               </View>
 
             </View>

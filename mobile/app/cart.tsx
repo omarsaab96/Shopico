@@ -1659,7 +1659,7 @@ export default function CartScreen() {
                                 <ActivityIndicator size="small" color={palette.accent} />
                               </View>
                             ) : (
-                              <Text style={styles.sheetText}>{t("noResultsCoupons") ?? "No coupons selected"}</Text>
+                              <Text style={styles.sheetText}>{t("couponNoneSelected")}</Text>
                             )}
                           </View>
                         </View>
@@ -1714,7 +1714,7 @@ export default function CartScreen() {
                               {orderedAvailableCoupons.map((c) => (
                                 // {isCouponSelected(c.code) &&}
                                 <Pressable key={c._id || c.code}
-                                  style={[styles.wrapper, styles.couponSlide, !isCouponSelected(c.code) && couponExceedsSubtotal(c) && { opacity: 0.4 }]}
+                                  style={[styles.wrapper, styles.couponSlide]}
                                   disabled={!isCouponSelected(c.code) && couponExceedsSubtotal(c)}
                                   accessibilityRole="button"
                                   accessibilityState={{ disabled: !isCouponSelected(c.code) && couponExceedsSubtotal(c), selected: isCouponSelected(c.code) }}
@@ -1745,6 +1745,7 @@ export default function CartScreen() {
                                         <Text style={styles.percentSign}>{selectedCurrency ? formatMoney(1, selectedCurrency).replace(/[0-9.,\s]/g, "") : t('syp')}</Text>
                                       </View>}
                                     </View>
+
                                     <Text style={styles.subtitle} numberOfLines={1}>
                                       {c.freeDelivery ? (t("freeDelivery") ?? "Free delivery") : (t("discount") ?? "Discount")} {c.assignedProductName && ` - ${c.assignedProductName}`}
                                     </Text>
@@ -1766,6 +1767,8 @@ export default function CartScreen() {
                                       {isCouponSelected(c.code) ? (t("used") ?? "Used") : couponExceedsSubtotal(c) ? t("couponUnavailable") : (t("use") ?? "Use")}
                                     </Text>
                                   </View>
+
+                                  {(!isCouponSelected(c.code) && couponExceedsSubtotal(c)) && <View style={styles.disabledOverlay}></View>}
                                 </Pressable>
                               ))}
                             </GestureScrollView>
@@ -2046,7 +2049,7 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean) =>
     // Keep native scroll coordinates consistent, then mirror the track and restore each card.
     couponScroll: { direction: "ltr", transform: [{ scaleX: isRTL ? -1 : 1 }] },
     couponSlider: { direction: "ltr", flexDirection: "row", gap: COUPON_CARD_GAP, paddingHorizontal: 8 },
-    couponSlide: { direction: isRTL ? "rtl" : "ltr", transform: [{ scaleX: isRTL ? -1 : 1 }] },
+    couponSlide: { direction: isRTL ? "rtl" : "ltr", transform: [{ scaleX: isRTL ? -1 : 1 }], position:'relative' },
     couponInput: {
       // width: 90,
       // height: 30,
@@ -2190,6 +2193,15 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean) =>
       alignItems: "center",
       position: "relative",
       borderRadius: 10,
+    },
+
+    disabledOverlay: {
+      position: 'absolute',
+      // borderWidth: 1,
+      width: '100%',
+      height: '100%',
+      backgroundColor:'#fff',
+      opacity:0.4
     },
 
     percent: {

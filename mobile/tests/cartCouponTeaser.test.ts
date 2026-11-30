@@ -11,7 +11,7 @@ describe("cart coupon teaser", () => {
     expect(closestCartCoupon([offer({ amountToUnlock: 50 }), offer(), closest])).toBe(closest);
   });
   it.each([
-    { isPersonal: false }, { disabled: false }, { freeDelivery: true }, { discountType: "PERCENT" },
+    { disabled: false },
     { amountToUnlock: 0 }, { amountToUnlock: -20 }, { amountToUnlock: NaN }, { discount: Infinity },
   ])("omits coupons that cannot support the teaser: %j", overrides => {
     expect(closestCartCoupon([offer(overrides)])).toBeNull();
@@ -41,5 +41,21 @@ describe("cart coupon teaser with existing API responses", () => {
   });
   it("hides the teaser once the coupon value is covered", () => {
     expect(closestCartCoupon(resolveCartCouponOffers([legacy], [{ _id: "personal" }], 800))).toBeNull();
+  });
+});
+
+
+describe("public threshold offers", () => {
+  it("uses the existing teaser for a public 7.5 percent coupon below 2500", () => {
+    const result = closestCartCoupon(resolveCartCouponOffers([offer({ isPersonal: false, code: "FIRST-ORDER-7.5%", discountType: "PERCENT", discountValue: 7.5, minimumOrderAmount: 2500, discount: 45, amountToUnlock: 1900 })], [], 600));
+    expect(result).toMatchObject({ code: "FIRST-ORDER-7.5%", amountToUnlock: 1900, discountValue: 7.5, minimumOrderAmount: 2500 });
+  });
+  it("supports public fixed discounts and free delivery with a minimum", () => {
+    expect(closestCartCoupon([offer({ isPersonal: false })])).not.toBeNull();
+    expect(closestCartCoupon([offer({ isPersonal: false, freeDelivery: true, discount: 0, minimumOrderAmount: 2500, amountToUnlock: 1900 })])).not.toBeNull();
+  });
+  it("does not infer percentage minimums from their current monetary discount", () => {
+    const offers = resolveCartCouponOffers([{ _id: "p", code: "PERCENT", disabled: true, isPersonal: true, discountType: "PERCENT", discount: 45 }], [], 600);
+    expect(closestCartCoupon(offers)).toBeNull();
   });
 });
