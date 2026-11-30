@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Card from "../components/Card";
 import type { Currency, Settings } from "../types/api";
-import { fetchCurrencies, fetchSettings, updateSettings } from "../api/client";
+import { fetchCurrencies, fetchSettings, updateSettings, getImageKitAuth } from "../api/client";
 import { useI18n } from "../context/I18nContext";
 import { usePermissions } from "../hooks/usePermissions";
 import { useBranch } from "../context/BranchContext";
@@ -11,6 +11,9 @@ const SettingsPage = () => {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [saving, setSaving] = useState(false);
+  const [qrUploading, setQrUploading] = useState(false);
+  const [qrUploadError, setQrUploadError] = useState("");
+  const uploadRequest = useRef(0);
   const [saveError, setSaveError] = useState("");
   const [loading, setLoading] = useState(true);
   const { t, lang } = useI18n();
@@ -19,6 +22,9 @@ const SettingsPage = () => {
   const canManage = can("settings:manage");
 
   useEffect(() => {
+    uploadRequest.current += 1;
+    setQrUploading(false);
+    setQrUploadError("");
     if (!selectedBranchId) return;
     setLoading(true);
     Promise.all([fetchSettings(), fetchCurrencies()])
@@ -59,7 +65,7 @@ const SettingsPage = () => {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canManage) return;
-    if (saving) return;
+    if (saving || qrUploading) return;
     setSaving(true);
     setSaveError("");
     try {
@@ -69,6 +75,38 @@ const SettingsPage = () => {
       setSaveError(error?.response?.data?.message || t("settingsSaveFailed"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadQr = async (file: File) => {
+    if (!canManage || saving || qrUploading) return;
+    if (!file.type.startsWith("image/")) {
+      setQrUploadError(t("shamCashQrInvalid"));
+      return;
+    }
+    const request = ++uploadRequest.current;
+    setQrUploading(true);
+    setQrUploadError("");
+    try {
+      const auth = await getImageKitAuth();
+      const form = new FormData();
+      form.append("file", file);
+      form.append("fileName", file.name);
+      form.append("token", auth.token);
+      form.append("signature", auth.signature);
+      form.append("expire", String(auth.expire));
+      form.append("publicKey", auth.publicKey || import.meta.env.VITE_IMAGEKIT_PUBLIC_KEY);
+      form.append("folder", "/shopico");
+      const response = await fetch(import.meta.env.VITE_IMAGEKIT_UPLOAD_URL, { method: "POST", body: form });
+      const data = await response.json() as { url?: string };
+      if (!response.ok || !data.url) throw new Error("Upload failed");
+      if (request === uploadRequest.current) {
+        setSettings(current => current ? { ...current, shamCashQrUrl: data.url } : current);
+      }
+    } catch {
+      if (request === uploadRequest.current) setQrUploadError(t("shamCashQrUploadFailed"));
+    } finally {
+      if (request === uploadRequest.current) setQrUploading(false);
     }
   };
 
@@ -131,8 +169,14 @@ const SettingsPage = () => {
           </label>
           <label>
             {t("shamCashQrUrl")}
-            <input type="url" dir="ltr" value={settings.shamCashQrUrl || ""} placeholder="https://..."
-              onChange={e => setSettings({ ...settings, shamCashQrUrl: e.target.value })} disabled={!canManage} />
+            <input type="file" accept="image/*" disabled={!canManage || saving || qrUploading}
+              onChange={e => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void uploadQr(file);
+              }} />
+            {qrUploading && <span role="status">{t("shamCashQrUploading")}</span>}
+            {qrUploadError && <span className="error" role="alert">{qrUploadError}</span>}
             <span className="muted">{t("shamCashQrHint")}</span>
             {settings.shamCashQrUrl && <img src={settings.shamCashQrUrl} alt={t("shamCashQrUrl")} style={{ width: 180, height: 180, objectFit: "contain", background: "white" }} />}
           </label>
@@ -259,7 +303,7 @@ const SettingsPage = () => {
 
         {saveError && <div className="error" role="alert">{saveError}</div>}
         {canManage && (
-          <button className="primary" disabled={saving}>
+          <button className="primary" disabled={saving || qrUploading}>
             {saving ? (t("saving") || "Saving...") : t("saveSettings")}
           </button>
         )}
