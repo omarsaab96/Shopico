@@ -56,6 +56,9 @@ export default function CategoryDetail() {
   const insets = useSafeAreaInsets();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [productTotal, setProductTotal] = useState(0);
+  const [pageError, setPageError] = useState(false);
+  const loadNextPage = useRef<() => void>(() => {});
   const [loadedProductQuery, setLoadedProductQuery] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategoryId, setActiveCategoryId] = useState(id);
@@ -115,27 +118,51 @@ export default function CategoryDetail() {
 
   useEffect(() => {
     let active = true;
-    const query = debouncedSearch
-      ? `/products?q=${encodeURIComponent(debouncedSearch)}&category=${activeCategoryId}`
-      : `/products?category=${activeCategoryId}`;
+    let loading = false;
+    let nextPage = 1;
+    let hasMore = true;
 
-    setProductsLoading(true);
-    setLoadedProductQuery(null);
-    setSearching(Boolean(debouncedSearch));
     setProducts([]);
-    api
-      .get(query)
-      .then((res) => {
+    setProductTotal(0);
+    setLoadedProductQuery(null);
+    setPageError(false);
+
+    const loadPage = async () => {
+      if (!active || loading || !hasMore) return;
+      loading = true;
+      setProductsLoading(true);
+      setSearching(nextPage === 1 && Boolean(debouncedSearch));
+      setPageError(false);
+      try {
+        const res = await api.get("/products", { params: {
+          category: activeCategoryId,
+          ...(debouncedSearch ? { q: debouncedSearch } : {}),
+          page: nextPage,
+          limit: 100,
+        } });
         if (!active) return;
-        setProducts(res.data.data || []);
+        const data = res.data.data as { items: Product[]; total: number; hasMore: boolean };
+        const firstPage = nextPage === 1;
+        setProducts(previous => firstPage ? data.items : [
+          ...previous,
+          ...data.items.filter(item => !previous.some(existing => existing._id === item._id)),
+        ]);
+        setProductTotal(data.total);
         setLoadedProductQuery(`${activeCategoryId}:${debouncedSearch}`);
-      })
-      .catch(() => { if (active) setProducts([]); })
-      .finally(() => {
-        if (!active) return;
-        setSearching(false);
-        setProductsLoading(false);
-      });
+        hasMore = data.hasMore;
+        nextPage += 1;
+      } catch {
+        if (active) setPageError(true);
+      } finally {
+        loading = false;
+        if (active) {
+          setSearching(false);
+          setProductsLoading(false);
+        }
+      }
+    };
+    loadNextPage.current = () => { void loadPage(); };
+    void loadPage();
     return () => { active = false; };
   }, [activeCategoryId, debouncedSearch]);
 
@@ -348,7 +375,7 @@ export default function CategoryDetail() {
       {renderCategoryBand()}
 
       <Text style={styles.itemCount} accessibilityLiveRegion="polite">
-        {t("categoryItemCount")}: {loadedProductQuery === `${activeCategoryId}:${debouncedSearch}` && search.trim() === debouncedSearch ? products.length : "…"}
+        {t("categoryItemCount")}: {loadedProductQuery === `${activeCategoryId}:${debouncedSearch}` && search.trim() === debouncedSearch ? productTotal : "…"}
       </Text>
 
       <View style={styles.contentWrap}>
@@ -365,8 +392,17 @@ export default function CategoryDetail() {
           columnWrapperStyle={styles.productRow}
           // ListHeaderComponent={renderCategoryBand()}
           renderItem={renderProduct}
+          onEndReached={() => { if (!pageError) loadNextPage.current(); }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={pageError ? (
+            <TouchableOpacity onPress={() => loadNextPage.current()} style={styles.productsLoader}>
+              <Text style={styles.emptyText}>{tr("Could not load products. Tap to retry.", "تعذر تحميل المنتجات. اضغط لإعادة المحاولة.")}</Text>
+            </TouchableOpacity>
+          ) : productsLoading && products.length > 0 ? (
+            <ActivityIndicator color={palette.accent} style={styles.productsLoader} />
+          ) : null}
           ListEmptyComponent={
-            productsLoading ? (
+            pageError ? null : productsLoading ? (
               <View style={styles.productsLoader}>
                 <ActivityIndicator size="large" color={palette.accent} />
               </View>

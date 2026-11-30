@@ -113,7 +113,7 @@ export const listProducts = catchAsync(async (req, res) => {
     const total = await Product.countDocuments(filter);
     const items = await Product.find(filter)
       .populate("categories")
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean();

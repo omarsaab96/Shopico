@@ -90,3 +90,23 @@ test("relevance preserves the existing newest-first ordering", async () => {
   const result = await list({ sort: "relevance", priceBelow: "50", page: "1" });
   expect(result.items[0].name).toBe("Cheap");
 });
+
+
+test("category pagination exposes all 565 eligible products beyond the legacy 100 cap", async () => {
+  const category = new Types.ObjectId();
+  const createdAt = new Date("2026-01-01");
+  await Product.insertMany(Array.from({ length: 565 }, (_, index) => ({
+    branchId, barcode: `category-${index}`, name: `Category product ${index}`,
+    price: 10, categories: [category], images: [{ url: "https://example.com/product.jpg" }],
+    isPublic: true, isAvailable: true, createdAt,
+  })));
+  const ids: string[] = [];
+  for (let page = 1; page <= 6; page++) {
+    const result = await list({ category: String(category), page: String(page), limit: "100" });
+    expect(result.total).toBe(565);
+    expect(result.items).toHaveLength(page === 6 ? 65 : 100);
+    expect(result.hasMore).toBe(page < 6);
+    ids.push(...result.items.map((item: any) => String(item._id)));
+  }
+  expect(new Set(ids).size).toBe(565);
+});
