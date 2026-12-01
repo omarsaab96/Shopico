@@ -166,14 +166,25 @@ const SettingsPage = () => {
     <>
       <form className="form" onSubmit={submit}>
         <Card title={t("settings.operational")} subTitle="">
-          <label>
-            {t("shamCashWalletAddress")}
-            <input dir="ltr" style={{ textAlign: lang === "ar" ? "right" : "left" }} value={settings.shamCashWalletAddress || ""} required maxLength={200}
-              onChange={e => setSettings({ ...settings, shamCashWalletAddress: e.target.value })} disabled={!canManage} />
-          </label>
-          <div>
-            <label htmlFor="shamCashQrUpload" style={{ margin: 0 }}>{t("shamCashQrUrl")}</label>
-            <span className="muted" style={{ marginBottom: 10, display: 'block' }}>{t("shamCashQrHint")}</span>
+          <div className="settingsFieldRow">
+            <label htmlFor="shamCashWalletAddressField">
+              {t("shamCashWalletAddress")}
+            </label>
+            <input
+              dir="ltr"
+              style={{ textAlign: lang === "ar" ? "right" : "left" }}
+              value={settings.shamCashWalletAddress || ""}
+              required
+              maxLength={200}
+              onChange={e => setSettings({ ...settings, shamCashWalletAddress: e.target.value })}
+              disabled={!canManage}
+              id="shamCashWalletAddressField"
+            />
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="shamCashQrUpload">{t("shamCashQrUrl")}</label>
+            <span className="muted">{t("shamCashQrHint")}</span>
             <div className="thumb-row prodImgCell" style={{ marginBottom: 20 }}>
               {settings.shamCashQrUrl && (
                 <div className="thumb">
@@ -208,10 +219,12 @@ const SettingsPage = () => {
             </div>
             {qrUploading && <div role="status">{t("shamCashQrUploading")}</div>}
             {qrUploadError && <div className="error" role="alert">{qrUploadError}</div>}
-
           </div>
-          <label>
-            {t("supportPhone")}
+
+          <div className="settingsFieldRow">
+            <label htmlFor="supportPhoneField">
+              {t("supportPhone")}
+            </label>
             <input
               type="tel"
               dir="ltr"
@@ -222,29 +235,44 @@ const SettingsPage = () => {
               maxLength={40}
               placeholder="+963 ..."
               disabled={!canManage}
+              id="supportPhoneField"
             />
-          </label>
-          <label>
-            {t("deliveryFreeKm")}
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="deliveryFreeKmField">
+              {t("deliveryFreeKm")}
+            </label>
             <input
               type="number"
               value={settings.deliveryFreeKm}
               onChange={(e) => updateField("deliveryFreeKm", Number(e.target.value))}
               disabled={!canManage}
+              id="deliveryFreeKmField"
             />
-          </label>
-          <label>
-            {t("deliveryRatePerKm")}
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="deliveryRatePerKmField">
+              {t("deliveryRatePerKm")}
+            </label>
             <input
               type="number"
               value={settings.deliveryRatePerKm}
               onChange={(e) => updateField("deliveryRatePerKm", Number(e.target.value))}
               disabled={!canManage}
+              id="deliveryRatePerKmField"
             />
-          </label>
-          <label>
-            {t("minimumOrderAmount")}
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="minimumOrderAmountField">
+              {t("minimumOrderAmount")}
+            </label>
+            <span className="muted">{t("minimumOrderAmountHint")}</span>
+            {/* <span className="muted">{t("minimumOrderAmountHint")}</span> */}
             <input
+              id="minimumOrderAmountField"
               type="number"
               min="0"
               step="0.01"
@@ -252,39 +280,64 @@ const SettingsPage = () => {
               onChange={(e) => updateField("minimumOrderAmount", Number(e.target.value))}
               disabled={!canManage}
             />
-            <span className="muted">{t("minimumOrderAmountHint")}</span>
-          </label>
-          <div className="checkboxContainer">
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="orderCancellationWindowField">
+              {t("orderCancellationWindowSeconds")}
+            </label>
+            <span className="muted">{t("orderCancellationWindowHint")}</span>
             <input
-              id="allowMultipleCoupons"
-              type="checkbox"
-              checked={settings.allowMultipleCoupons}
-              onChange={(e) => updateToggle("allowMultipleCoupons", e.target.checked)}
+              id="orderCancellationWindowField"
+              type="number"
+              min="0"
+              step="1"
+              required
+              value={settings.orderCancellationWindowSeconds ?? 120}
+              onChange={(e) => updateField("orderCancellationWindowSeconds", Number(e.target.value))}
               disabled={!canManage}
             />
-            <label htmlFor="allowMultipleCoupons">{t("allowMultipleCoupons")}</label>
           </div>
-          <label>
-            {t("membershipGraceDays")}
+
+          <div className="settingsFieldRow">
+            <div className="checkboxContainer">
+              <input
+                id="allowMultipleCoupons"
+                type="checkbox"
+                checked={settings.allowMultipleCoupons}
+                onChange={(e) => updateToggle("allowMultipleCoupons", e.target.checked)}
+                disabled={!canManage}
+              />
+              <label htmlFor="allowMultipleCoupons">{t("allowMultipleCoupons")}</label>
+            </div>
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="membershipGraceDaysField">
+              {t("membershipGraceDays")}
+            </label>
             <input
               type="number"
               value={settings.membershipGraceDays}
               onChange={(e) => updateField("membershipGraceDays", Number(e.target.value))}
               disabled={!canManage}
+              id="membershipGraceDaysField"
             />
-          </label>
+          </div>
         </Card>
 
-        <Card title={t("settings.membership")} subTitle="">
+        <Card title={t("settings.membershipLevels")} subTitle="">
           <div className="thresholds">
-            <label>{t("levelsLabel")}</label>
+            {/* <label>{t("levelsLabel")}</label> */}
+
             {currencies.map((currency) => {
               const thresholds = getCurrencyThresholds(currency);
               return (
-                <div className="card" key={currency._id} style={{ marginBottom: 12 }}>
+                <div className="currencyGroup" key={currency._id}>
                   <div className="form-title">
-                    {getCurrencySymbol(currency)} {currency.isPrimary ? `(${t("primary") || "Primary"})` : ""}
+                    <label style={{ marginBottom: 5 }}>{getCurrencySymbol(currency)} {currency.isPrimary ? `(${t("primary") || "Primary"})` : ""}</label>
                   </div>
+
                   <div className="grid row">
                     {(["silver", "gold", "platinum", "diamond"] as const).map((level) => (
                       <label key={`${currency._id}-${level}`}>
@@ -294,6 +347,7 @@ const SettingsPage = () => {
                           value={thresholds[level]}
                           onChange={(e) => updateCurrencyThreshold(currency, level, Number(e.target.value))}
                           disabled={!canManage}
+                          style={{ backgroundColor: '#fff' }}
                         />
                       </label>
                     ))}
@@ -302,34 +356,47 @@ const SettingsPage = () => {
               );
             })}
           </div>
+        </Card>
 
-          <label>
-            {t("pointsPerAmount")}
+        <Card title={t("settings.membership")} subTitle="">
+          <div className="settingsFieldRow">
+            <label htmlFor="pointsPerAmountField">
+              {t("pointsPerAmount")}
+            </label>
             <input
               type="number"
               value={settings.pointsPerAmount}
               onChange={(e) => updateField("pointsPerAmount", Number(e.target.value))}
               disabled={!canManage}
+              id="pointsPerAmountField"
             />
-          </label>
-          <label>
-            {t("rewardThresholdPoints")}
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="rewardThresholdPointsField">
+              {t("rewardThresholdPoints")}
+            </label>
             <input
               type="number"
               value={settings.rewardThresholdPoints}
               onChange={(e) => updateField("rewardThresholdPoints", Number(e.target.value))}
               disabled={!canManage}
+              id="rewardThresholdPointsField"
             />
-          </label>
-          <label>
-            {t("rewardValue")}
+          </div>
+
+          <div className="settingsFieldRow">
+            <label htmlFor="rewardValueField">
+              {t("rewardValue")}
+            </label>
             <input
               type="number"
               value={settings.rewardValue}
               onChange={(e) => updateField("rewardValue", Number(e.target.value))}
               disabled={!canManage}
+              id="rewardValueField"
             />
-          </label>
+          </div>
         </Card>
 
         {saveError && <div className="error" role="alert">{saveError}</div>}

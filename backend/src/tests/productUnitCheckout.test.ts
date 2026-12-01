@@ -17,6 +17,8 @@ import { createOrder, estimateOrderDelivery, updateOrderStatus } from "../servic
 import { cancelCustomerOrder } from "../services/orderCancellationService";
 import { previewOrderItemRefund, refundOrderItem } from "../services/orderRefundService";
 import { Settings } from "../models/Settings";
+import { getSettings, updateSettings } from "../services/settingsService";
+import { staffOrderFilter } from "../utils/orderCancellation";
 import { getRouteDistanceKm } from "../utils/routeDistance";
 import { randomUUID } from "crypto";
 import type { Request, Response } from "express";
@@ -470,12 +472,11 @@ test("first-order coupon includes customers registered after it was created and 
   const newcomer = await User.create({ name: "New buyer", email: "future@test.com", role: "customer", branchIds: [branchId] });
   const payload = { address: "Test", lat: 0, lng: 0, paymentMethod: "CASH_ON_DELIVERY" as const, items: inputs(), couponCodes: ["WELCOME"] };
   expect(await createOrder(newcomer._id, branchId, payload)).toMatchObject({ couponDiscount: 10, total: 195 });
-  await Order.updateMany({ user: newcomer._id }, { status: "DELIVERED" });
   await expect(createOrder(newcomer._id, branchId, payload)).rejects.toMatchObject({ status: 400, message: "Coupon is only available for your first order" });
   expect(await Order.countDocuments({ user: newcomer._id })).toBe(1);
 });
 
-test.each(["DELIVERED"])("first-order coupon excludes customers with a previous %s order in another branch", async status => {
+test.each(["PENDING", "PROCESSING", "SHIPPING", "DELIVERED"])("first-order coupon excludes customers with a previous %s order in another branch", async status => {
   await Coupon.create({ branchId, code: "FIRST", discountType: "PERCENT", discountValue: 10, firstOrderOnly: true });
   await Order.create({ user: userId, branchId: new Types.ObjectId(), status, paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] });
   const req = { branchId, user: { _id: userId }, body: { code: "FIRST", items: inputs(), subtotal: 205, currencyId: String(currencyId) } } as unknown as Request;
@@ -509,7 +510,6 @@ test.each([8, 9, 10])("order-ten coupons check previous count %i before creating
     await Settings.create({ branchId, deliveryFreeKm: 0, deliveryRatePerKm: 5, allowMultipleCoupons: true });
     vi.mocked(getRouteDistanceKm).mockResolvedValue(2);
     expect(await submit(inputs(), "CASH_ON_DELIVERY", ["TENTH", "TENTHDELIVERY"])).toMatchObject({ total: 195, deliveryDiscount: 10 });
-    await Order.updateMany({ user: userId }, { status: "DELIVERED" });
     await expect(submit(inputs(), "WALLET", ["TENTH"])).rejects.toMatchObject({ status: 400, message: "Coupon is only available for order number 10" });
   } else {
     expect(res.status).toHaveBeenCalledWith(400);
@@ -527,8 +527,8 @@ test("explicit order-one coupon works with zero existing orders and disabling it
 });
 
 
-test("order 16 personal coupon appears with 15 delivered orders despite cancelled and unfinished orders", async () => {
-  const history = [...Array(15).fill("DELIVERED"), "CANCELLED", "PENDING", "PROCESSING", "SHIPPING"];
+test("order 16 personal coupon counts active orders and excludes cancelled orders", async () => {
+  const history = [...Array(12).fill("DELIVERED"), "CANCELLED", "PENDING", "PROCESSING", "SHIPPING"];
   await Order.insertMany(history.map(status => ({ user: userId, branchId, status, paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] })));
   await Coupon.create({ branchId, code: "OMAR16", discountType: "PERCENT", discountValue: 10, orderNumber: 16, assignedUsers: [userId], restricted: false, usageType: "SINGLE" });
   const req = { branchId, user: { _id: userId }, body: { code: "OMAR16", items: inputs(), subtotal: 205, currencyId: String(currencyId) } } as unknown as Request;
@@ -539,7 +539,7 @@ test("order 16 personal coupon appears with 15 delivered orders despite cancelle
   await validateCoupon(req, res as unknown as Response, next);
   expect(res.status).not.toHaveBeenCalledWith(400);
   expect(await submit(inputs(), "CASH_ON_DELIVERY", ["OMAR16"])).toMatchObject({ subtotal: 205, couponDiscount: 20.5, total: 184.5 });
-  await expect(submit(inputs(), "CASH_ON_DELIVERY", ["OMAR16"])).rejects.toMatchObject({ status: 400, message: "Coupon already used" });
+  await expect(submit(inputs(), "CASH_ON_DELIVERY", ["OMAR16"])).rejects.toMatchObject({ status: 400, message: "Coupon is only available for order number 16" });
   expect(next).not.toHaveBeenCalled();
 });
 
@@ -556,4 +556,59 @@ test("public first-order percentage coupon stays visible below minimum and unloc
   }
   await Product.updateOne({ _id: piece._id }, { price: 2500 });
   expect(await submit([{ productId: String(piece._id), unit: "piece", quantity: 1 }], "CASH_ON_DELIVERY", ["FIRST-ORDER-7.5%"])).toMatchObject({ subtotal: 2500, couponDiscount: 187.5, total: 2312.5 });
+});
+
+
+test("cancelled orders restore order-number eligibility", async () => {
+  await Coupon.create({ branchId, code: "RETRYFIRST", discountType: "PERCENT", discountValue: 10, orderNumber: 1, usageType: "MULTIPLE" });
+  await submit(inputs(), "CASH_ON_DELIVERY", ["RETRYFIRST"]);
+  await Order.updateMany({ user: userId }, { status: "CANCELLED" });
+  expect(await submit(inputs(), "CASH_ON_DELIVERY", ["RETRYFIRST"])).toMatchObject({ couponDiscount: 20.5 });
+});
+
+test("concurrent first-order checkouts create and charge only one order", async () => {
+  await Coupon.create({ branchId, code: "FIRSTCONCURRENT", discountType: "PERCENT", discountValue: 10, orderNumber: 1, usageType: "MULTIPLE" });
+  const results = await Promise.allSettled([
+    submit(inputs(), "WALLET", ["FIRSTCONCURRENT"]),
+    submit(inputs(), "WALLET", ["FIRSTCONCURRENT"]),
+  ]);
+  expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.filter(result => result.status === "rejected")).toHaveLength(1);
+  expect(await Order.countDocuments({ user: userId })).toBe(1);
+  expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(815.5);
+});
+
+test("failed checkout releases its lock for retry", async () => {
+  await expect(submit([{ productId: String(piece._id), unit: "piece", quantity: 0 }])).rejects.toBeDefined();
+  expect(await submit()).toMatchObject({ subtotal: 205 });
+});
+
+
+test("cancellation window defaults to 120 seconds for existing branch settings", async () => {
+  await Settings.collection.insertOne({ branchId: new Types.ObjectId(branchId) });
+  const startedAt = Date.now();
+  await submit();
+  const order = await Order.findOne({ user: userId }).orFail();
+  expect(order.cancellationUntil!.getTime()).toBeGreaterThanOrEqual(startedAt + 120000);
+  expect(order.cancellationUntil!.getTime()).toBeLessThanOrEqual(Date.now() + 120000);
+});
+
+test("saved cancellation seconds apply to new orders in the selected branch only", async () => {
+  const otherBranchId = String(new Types.ObjectId());
+  await updateSettings(otherBranchId, { orderCancellationWindowSeconds: 75 });
+  await updateSettings(branchId, { orderCancellationWindowSeconds: 30 });
+  expect((await getSettings(branchId)).orderCancellationWindowSeconds).toBe(30);
+  const startedAt = Date.now();
+  await submit();
+  const first = await Order.findOne({ user: userId }).orFail();
+  const deadline = first.cancellationUntil!.getTime();
+  expect(deadline).toBeGreaterThanOrEqual(startedAt + 30000);
+  expect(deadline).toBeLessThanOrEqual(Date.now() + 30000);
+  await updateSettings(branchId, { orderCancellationWindowSeconds: 0 });
+  await submit();
+  const orders = await Order.find({ user: userId }).sort({ createdAt: 1 });
+  expect(orders[0].cancellationUntil!.getTime()).toBe(deadline);
+  expect(orders[1].cancellationUntil!.getTime()).toBeLessThanOrEqual(Date.now());
+  expect(await Order.countDocuments({ user: userId, ...staffOrderFilter() })).toBe(1);
+  expect((await getSettings(otherBranchId)).orderCancellationWindowSeconds).toBe(75);
 });

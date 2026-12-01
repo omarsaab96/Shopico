@@ -15,6 +15,7 @@ export interface ISettings extends Document {
   deliveryFreeKm: number;
   deliveryRatePerKm: number;
   minimumOrderAmount: number;
+  orderCancellationWindowSeconds: number;
   allowMultipleCoupons: boolean;
   membershipGraceDays: number;
   membershipThresholds: IMembershipThresholds;
@@ -48,6 +49,7 @@ const SettingsSchema = new Schema<ISettings>(
     deliveryFreeKm: { type: Number, default: 1 },
     deliveryRatePerKm: { type: Number, default: 5000 },
     minimumOrderAmount: { type: Number, min: 0, default: 0 },
+    orderCancellationWindowSeconds: { type: Number, min: 0, default: 120 },
     allowMultipleCoupons: { type: Boolean, default: false },
     membershipGraceDays: { type: Number, default: 14 },
     membershipThresholds: { type: MembershipThresholdSchema, default: () => ({}) },

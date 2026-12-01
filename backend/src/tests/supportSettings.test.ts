@@ -32,3 +32,19 @@ describe("support phone settings", () => {
     }
   });
 });
+
+
+describe("cancellation window settings", () => {
+  const schema = updateSettingsSchema.pick({ orderCancellationWindowSeconds: true });
+  test("accepts whole seconds, zero, and older clients omitting the setting", () => {
+    for (const value of [0, 30, 120, 600]) {
+      expect(schema.parse({ orderCancellationWindowSeconds: value })).toEqual({ orderCancellationWindowSeconds: value });
+    }
+    expect(schema.parse({})).toEqual({});
+  });
+  test("rejects negative, fractional, non-finite, and non-numeric durations", () => {
+    for (const value of [-1, 1.5, Infinity, NaN, "120", null]) {
+      expect(schema.safeParse({ orderCancellationWindowSeconds: value }).success).toBe(false);
+    }
+  });
+});

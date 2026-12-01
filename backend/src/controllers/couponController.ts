@@ -1,4 +1,4 @@
-import { getCouponOrderNumber, couponOrderMessage, countCompletedCouponOrders } from "../utils/couponOrder";
+import { getCouponOrderNumber, couponOrderMessage, countQualifyingCouponOrders } from "../utils/couponOrder";
 import { ProductUnit, assertProductQuantity, roundAmount } from "../utils/productUnits";
 import { Types } from "mongoose";
 import { Coupon } from "../models/Coupon";
@@ -326,7 +326,7 @@ export const listAvailableCoupons = catchAsync(async (req: AuthRequest, res) => 
   const priceMap = items.length > 0 ? await getProductMetaMap(items) : new Map<string, ProductMeta>();
 
   const previousOrderCount = coupons.some(coupon => getCouponOrderNumber(coupon) !== undefined)
-    ? await countCompletedCouponOrders(req.user!._id) : 0;
+    ? await countQualifyingCouponOrders(req.user!._id) : 0;
   const available = [];
   for (const coupon of coupons) {
     const orderNumber = getCouponOrderNumber(coupon);
@@ -413,7 +413,7 @@ export const validateCoupon = catchAsync(async (req: AuthRequest, res) => {
   if (!coupon) return res.status(404).json({ success: false, message: "Coupon not found" });
 
   const orderNumber = getCouponOrderNumber(coupon);
-  if (orderNumber !== undefined && await countCompletedCouponOrders(req.user!._id) + 1 !== orderNumber) {
+  if (orderNumber !== undefined && await countQualifyingCouponOrders(req.user!._id) + 1 !== orderNumber) {
     return res.status(400).json({ success: false, message: couponOrderMessage(orderNumber) });
   }
   if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {

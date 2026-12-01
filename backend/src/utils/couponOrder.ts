@@ -1,9 +1,9 @@
 import type { Types } from "mongoose";
 import { Order } from "../models/Order";
 
-// The checkout being placed is the next order after successfully delivered orders.
-export const countCompletedCouponOrders = (user: Types.ObjectId | string) =>
-  Order.countDocuments({ user, status: "DELIVERED" });
+// Active and delivered orders occupy an order number; cancelled orders do not.
+export const countQualifyingCouponOrders = (user: Types.ObjectId | string) =>
+  Order.countDocuments({ user, status: { $ne: "CANCELLED" } });
 
 // Null explicitly disables the condition; undefined preserves older first-order coupons.
 export const getCouponOrderNumber = (coupon: { orderNumber?: number | null; firstOrderOnly?: boolean }) =>

@@ -12,6 +12,7 @@ export const updateSettingsSchema = z.object({
   deliveryFreeKm: z.number().nonnegative(),
   deliveryRatePerKm: z.number().nonnegative(),
   minimumOrderAmount: z.number().nonnegative().optional(),
+  orderCancellationWindowSeconds: z.number().int().nonnegative().optional(),
   allowMultipleCoupons: z.boolean(),
   membershipGraceDays: z.number().int().nonnegative(),
   membershipThresholds: z.object({

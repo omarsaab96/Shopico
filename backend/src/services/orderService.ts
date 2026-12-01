@@ -1,9 +1,10 @@
-import { getCouponOrderNumber, couponOrderMessage, countCompletedCouponOrders } from "../utils/couponOrder";
+import { getCouponOrderNumber, couponOrderMessage, countQualifyingCouponOrders } from "../utils/couponOrder";
 import { calculateDeliveryFee } from "../utils/deliveryFee";
 import { ProductUnit, assertProductQuantity, roundAmount } from "../utils/productUnits";
-import { CANCELLATION_WINDOW_MS, staffOrderFilter, assertStaffOrderAvailable } from "../utils/orderCancellation";
+import { staffOrderFilter, assertStaffOrderAvailable } from "../utils/orderCancellation";
 import { assertOrderCanRemainActive } from "../utils/orderRefund";
 import { Types } from "mongoose";
+import { CheckoutLock } from "../models/CheckoutLock";
 import { Cart } from "../models/Cart";
 import { Order } from "../models/Order";
 import { findProductVariant, getEffectiveVariantPrice, getVariantAttributes, isVariantAvailable, Product } from "../models/Product";
@@ -307,7 +308,7 @@ const applyCoupon = async (
   const coupon = await Coupon.findOne({ code: normalized, isActive: true, branchId });
   if (!coupon) throw { status: 404, message: "Coupon not found" };
   const orderNumber = getCouponOrderNumber(coupon);
-  if (orderNumber !== undefined && await countCompletedCouponOrders(userId) + 1 !== orderNumber) {
+  if (orderNumber !== undefined && await countQualifyingCouponOrders(userId) + 1 !== orderNumber) {
     throw { status: 400, message: couponOrderMessage(orderNumber) };
   }
   if (coupon.rewardToken && coupon.usedCount > 0) throw { status: 409, message: "Coupon already used" };
@@ -453,6 +454,28 @@ export const createOrder = async (
     items?: CheckoutItemInput[];
   }
 ) => {
+  // The user ID is the lock's primary key, so this also protects multiple API instances.
+  let lock;
+  try {
+    lock = await CheckoutLock.create({ _id: userId });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      throw { status: 409, message: "Another checkout is in progress. Please try again." };
+    }
+    throw error;
+  }
+  try {
+    return await createOrderWithLock(userId, branchId, payload);
+  } finally {
+    await CheckoutLock.deleteOne({ _id: userId, token: lock.token });
+  }
+};
+
+const createOrderWithLock = async (
+  userId: Types.ObjectId,
+  branchId: string,
+  payload: Parameters<typeof createOrder>[2]
+) => {
   let address = payload.address;
   let lat = payload.lat;
   let lng = payload.lng;
@@ -522,7 +545,7 @@ export const createOrder = async (
       branchId,
       currency: orderCurrency._id,
       currencyExchangeRate: orderCurrency.isPrimary ? 1 : Number(orderCurrency.exchangeRate || 1),
-      cancellationUntil: new Date(Date.now() + CANCELLATION_WINDOW_MS),
+      cancellationUntil: new Date(Date.now() + (settings.orderCancellationWindowSeconds ?? 120) * 1000),
       walletDebitAmount: walletDebit?.amount,
       walletDebitCurrency: walletDebit?.currency,
       walletPrimaryCurrency: walletDebit?.primaryCurrency,

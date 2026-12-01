@@ -146,6 +146,7 @@ export interface Settings {
   deliveryFreeKm: number;
   deliveryRatePerKm: number;
   minimumOrderAmount: number;
+  orderCancellationWindowSeconds: number;
   allowMultipleCoupons: boolean;
   membershipGraceDays: number;
   membershipThresholds: { silver: number; gold: number; platinum: number; diamond: number };

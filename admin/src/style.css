@@ -3964,7 +3964,7 @@ dialog[open]::backdrop {
   font-weight: 600;
   font-size: 12px;
   color: var(--gray-600);
-  margin-bottom:4px;
+  margin-bottom: 4px;
 }
 
 .featuredTag.isrtl {
@@ -3977,9 +3977,48 @@ dialog[open]::backdrop {
   vertical-align: -1px;
 }
 
-.featuredTag.isrtl .featuredTagIcon{
-  
+.featuredTag.isrtl .featuredTagIcon {
+
   vertical-align: -3px;
+}
+
+.settingsFieldRow {
+  margin-bottom: 20px;
+}
+
+.settingsFieldRow label {
+  margin-bottom: 5px;
+}
+
+.settingsFieldRow label[for="allowMultipleCoupons"],
+.settingsFieldRow label:has(+.muted) {
+  margin: 0;
+}
+
+.settingsFieldRow .muted {
+  margin-bottom: 5px;
+  display: block;
+  font-size:12px;
+}
+
+.settingsFieldRow input {
+  display: block;
+  width: 100%;
+}
+
+.currencyGroup {
+  border-radius: 10px;
+  margin-bottom: 12px;
+  padding: 5px;
+  background-color: #e2e8f0;
+}
+
+.currencyGroup label {
+  margin: 0;
+}
+
+.currencyGroup:last-child {
+  margin-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
