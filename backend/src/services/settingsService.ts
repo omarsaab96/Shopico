@@ -1,3 +1,4 @@
+import { deliveryRangesSchema } from "../validators/settingsValidators";
 import { Settings } from "../models/Settings";
 import { recalculateMembershipsForThresholdChange } from "../utils/membership";
 
@@ -40,6 +41,7 @@ export const updateSettings = async (branchId: string, payload: Partial<Awaited<
     thresholds: entry.thresholds,
   }));
   Object.assign(settings, payload);
+  if (settings.deliveryRanges !== undefined) deliveryRangesSchema.parse(settings.deliveryRanges);
   await settings.save();
   if (
     (payload.membershipThresholds && thresholdsChanged(previousThresholds, settings.membershipThresholds)) ||

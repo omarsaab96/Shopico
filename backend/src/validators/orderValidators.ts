@@ -18,6 +18,7 @@ export const createOrderSchema = z.object({
   couponCode: z.string().optional(),
   couponCodes: z.array(z.string().min(1)).optional(),
   currencyId: z.string().min(1).optional(),
+  expectedDeliveryFee: z.number().nonnegative().optional(),
   items: z.array(orderItemSchema).optional(),
 });
 

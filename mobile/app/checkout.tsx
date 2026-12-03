@@ -1,3 +1,5 @@
+import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
+import type { DeliveryPricing } from "../lib/deliveryPricing";
 import StoreClosedNotice, { type OpeningStatus } from "../components/StoreClosedNotice";
 import { TextInput } from "../components/TextInput";
 import { roundAmount } from "../lib/productUnits";
@@ -32,7 +34,11 @@ export default function Checkout() {
   const [autoApplyDisabled, setAutoApplyDisabled] = useState(false);
   const [couponError, setCouponError] = useState("");
   const [applyingCoupon, setApplyingCoupon] = useState(false);
-  const [deliveryEstimate, setDeliveryEstimate] = useState<{ distanceKm: number; deliveryFee: number; openingStatus?: OpeningStatus } | null>(null);
+  const [deliveryLoading, setDeliveryLoading] = useState(false);
+  const [deliveryAttempt, setDeliveryAttempt] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [deliveryEstimate, setDeliveryEstimate] = useState<{ distanceKm: number; deliveryFee: number; deliveryPricing?: DeliveryPricing | null; openingStatus?: OpeningStatus } | null>(null);
   const { palette } = useTheme();
   const { t, isRTL } = useI18n();
   const { formatMoney, primaryCurrency, selectedCurrency } = useCurrency();
@@ -102,18 +108,21 @@ export default function Checkout() {
       return;
     }
     let cancelled = false;
+    setDeliveryEstimate(null);
+    setDeliveryLoading(true);
+    setOrderError("");
     api
       .post("/orders/delivery-estimate", { addressId: selected._id })
       .then((res) => {
         if (!cancelled) setDeliveryEstimate(res.data.data || null);
       })
       .catch(() => {
-        if (!cancelled) setDeliveryEstimate(null);
-      });
+        if (!cancelled) { setDeliveryEstimate(null); setOrderError(t("deliveryEstimateFailed")); }
+      }).finally(() => { if (!cancelled) setDeliveryLoading(false); });
     return () => {
       cancelled = true;
     };
-  }, [user, selected?._id, selectedBranch?._id]);
+  }, [user, selected?._id, selectedBranch?._id, deliveryAttempt]);
   const distanceKm = deliveryEstimate?.distanceKm ?? 0;
   const deliveryFee = deliveryEstimate?.deliveryFee ?? 0;
   const effectiveDeliveryFee = couponFreeDelivery ? 0 : deliveryFee;
@@ -219,15 +228,30 @@ export default function Checkout() {
       router.push("/email-verification?returnTo=/checkout" as any);
       return;
     }
-    if (!selected) return;
-    const response = await api.post("/orders", {
-      addressId: selected._id,
-      paymentMethod,
-      couponCode: couponDiscount > 0 || couponFreeDelivery ? couponCode.trim() : undefined,
-      items: items.map(toCheckoutItem),
-    });
-    clear();
-    router.replace(`/orders/${response.data.data._id}` as any);
+    if (!selected || !deliveryEstimate || deliveryLoading || submitting) return;
+    setSubmitting(true);
+    setOrderError("");
+    try {
+      const latest = (await api.post("/orders/delivery-estimate", { addressId: selected._id })).data.data;
+      if (!latest || !Number.isFinite(latest.deliveryFee)) throw new Error(t("deliveryEstimateFailed"));
+      setDeliveryEstimate(latest);
+      if (latest.deliveryFee !== deliveryEstimate.deliveryFee) {
+        setCouponDiscount(0); setCouponFreeDelivery(false);
+        setOrderError(t("deliveryFeeUpdatedReviewTotal"));
+        return;
+      }
+      const response = await api.post("/orders", {
+        addressId: selected._id,
+        expectedDeliveryFee: latest.deliveryFee,
+        paymentMethod,
+        couponCode: couponDiscount > 0 || couponFreeDelivery ? couponCode.trim() : undefined,
+        items: items.map(toCheckoutItem),
+      });
+      clear();
+      router.replace(`/orders/${response.data.data._id}` as any);
+    } catch (error: any) {
+      setOrderError(error?.response?.data?.message || error?.message || t("deliveryEstimateFailed"));
+    } finally { setSubmitting(false); }
   };
 
   return (
@@ -345,6 +369,7 @@ export default function Checkout() {
         <Text style={styles.mutedSmall}>
           {t("oldPrice")}: {formatMoney(toOld(effectiveDeliveryFee), primaryCurrency)}
         </Text>
+        {!couponFreeDelivery && <DeliveryPricingDetails pricing={deliveryEstimate?.deliveryPricing} currency={primaryCurrency} />}
         {couponDiscount > 0 && (
           <>
             <Text style={styles.muted}>
@@ -363,7 +388,9 @@ export default function Checkout() {
         </Text>
       </View>
       <StoreClosedNotice status={deliveryEstimate?.openingStatus} />
-      <Button title={t("placeOrder")} onPress={placeOrder} />
+      {orderError ? <Text style={{ color: "#dc2626", marginBottom: 12 }}>{orderError}</Text> : null}
+      {!deliveryEstimate && !deliveryLoading && selected && <Button title={t("retryDeliveryPricing")} secondary onPress={() => setDeliveryAttempt(value => value + 1)} />}
+      <Button title={t("placeOrder")} onPress={placeOrder} disabled={deliveryLoading || submitting || !deliveryEstimate} />
     </Screen>
   );
 }

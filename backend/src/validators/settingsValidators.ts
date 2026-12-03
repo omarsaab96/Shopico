@@ -5,12 +5,32 @@ export const supportPhoneSchema = z.string().trim().max(40).refine(
   "Enter a valid support phone number"
 );
 
+export const deliveryRangesSchema = z.array(z.object({
+  upToKm: z.number().positive().max(300).nullable(),
+  price: z.number().nonnegative(),
+})).min(1).max(50).superRefine((ranges, ctx) => {
+  let previous = 0;
+  ranges.forEach((range, index) => {
+    if (index === ranges.length - 1) {
+      if (range.upToKm !== null) ctx.addIssue({ code: "custom", path: [index, "upToKm"], message: "The final range must cover all remaining distances" });
+    } else if (range.upToKm === null || range.upToKm <= previous) {
+      ctx.addIssue({ code: "custom", path: [index, "upToKm"], message: "Range limits must increase without gaps or overlaps" });
+    }
+    if (range.upToKm !== null) previous = range.upToKm;
+  });
+});
+
 export const updateSettingsSchema = z.object({
   supportPhone: supportPhoneSchema.optional(),
   shamCashWalletAddress: z.string().trim().min(1).max(200).optional(),
   shamCashQrUrl: z.union([z.literal(""), z.string().trim().url().refine(value => value.startsWith("https://"), "Use an HTTPS image URL")]).optional(),
-  deliveryFreeKm: z.number().nonnegative(),
-  deliveryRatePerKm: z.number().nonnegative(),
+  deliveryRanges: deliveryRangesSchema.optional(),
+  deliveryFreeKm: z.number().nonnegative().optional(),
+  deliveryRatePerKm: z.number().nonnegative().optional(),
+  deliveryPricingMode: z.enum(["PER_KM", "RANGES"]).optional(),
+  deliveryRangeEndKm: z.number().nonnegative().optional(),
+  deliveryRangeFee: z.number().nonnegative().optional(),
+  deliveryAdditionalRatePerKm: z.number().nonnegative().optional(),
   minimumOrderAmount: z.number().nonnegative().optional(),
   orderCancellationWindowSeconds: z.number().int().nonnegative().optional(),
   allowMultipleCoupons: z.boolean(),

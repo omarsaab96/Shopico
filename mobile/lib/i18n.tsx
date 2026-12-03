@@ -6,6 +6,13 @@ import { reloadAppAsync } from "expo";
 import { Lang, LANGUAGE_STORAGE_KEY, prepareLanguageDirection, restoreLanguage } from "./languageRuntime";
 
 const baseStrings = {
+  retryDeliveryPricing: "Retry delivery calculation",
+  deliveryEstimateFailed: "Could not calculate delivery. Please try again before placing your order.",
+  deliveryFeeUpdatedReviewTotal: "Delivery pricing changed. Review the updated total before placing your order.",
+  deliveryRangePrice: "{range} km: {price}",
+  deliveryBasePrice: "Delivery up to {distance} km: {price}",
+  deliveryAdditionalPrice: "+ {count} additional km × {price} per km",
+  deliveryAdditionalRounding: "Each started additional kilometre is charged as a full kilometre.",
   Silver: "Silver",
   Gold: "Gold",
   Platinum: "Platinum",
@@ -350,6 +357,13 @@ const baseStrings = {
 };
 
 const arStrings: Record<string, string> = {
+  retryDeliveryPricing: "إعادة حساب رسوم التوصيل",
+  deliveryEstimateFailed: "تعذر حساب رسوم التوصيل. يرجى المحاولة مجدداً قبل تأكيد الطلب.",
+  deliveryFeeUpdatedReviewTotal: "تغيّرت رسوم التوصيل. راجع الإجمالي المحدّث قبل تأكيد الطلب.",
+  deliveryRangePrice: "{range} كم: {price}",
+  deliveryBasePrice: "التوصيل حتى {distance} كم: {price}",
+  deliveryAdditionalPrice: "+ {count} كم إضافي × {price} لكل كم",
+  deliveryAdditionalRounding: "يُحسب جزء الكيلومتر الإضافي ككيلومتر كامل.",
   driverOneDeliveryAtATime: "أكمل التوصيل الحالي أولاً",
   driverUpcomingOrders: "القادمة",
   driverReadyToDeliver: "جاهزة للتسليم",

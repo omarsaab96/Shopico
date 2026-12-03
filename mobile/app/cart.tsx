@@ -1,3 +1,5 @@
+import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
+import type { DeliveryPricing } from "../lib/deliveryPricing";
 import StoreClosedNotice, { type OpeningStatus } from "../components/StoreClosedNotice";
 import { TextInput } from "../components/TextInput";
 import OrderCancellation from "../components/OrderCancellation";
@@ -155,7 +157,7 @@ export default function CartScreen() {
   const [walletLoading, setWalletLoading] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [branchLoading, setBranchLoading] = useState(false);
-  const [deliveryEstimate, setDeliveryEstimate] = useState<{ distanceKm: number; deliveryFee: number; openingStatus?: OpeningStatus } | null>(null);
+  const [deliveryEstimate, setDeliveryEstimate] = useState<{ distanceKm: number; deliveryFee: number; deliveryPricing?: DeliveryPricing | null; openingStatus?: OpeningStatus } | null>(null);
   const [deliveryEstimateLoading, setDeliveryEstimateLoading] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [cartSyncLoading, setCartSyncLoading] = useState(false);
@@ -932,6 +934,7 @@ export default function CartScreen() {
     try {
       const payload = {
         addressId: selectedAddress._id,
+        expectedDeliveryFee: deliveryFee,
         paymentMethod,
         currencyId: selectedCurrency?._id,
         couponCodes: selectedCoupons.length ? selectedCoupons.map((c) => c.code) : undefined,
@@ -1072,6 +1075,8 @@ export default function CartScreen() {
                 <Money style={[styles.sheetText]} amount={effectiveDeliveryFee || 0} currency={selectedCurrency} />
               )}
             </View>
+
+            {!hasFreeDeliveryCoupon && <DeliveryPricingDetails pricing={deliveryEstimate?.deliveryPricing} currency={selectedCurrency} />}
 
             {checkoutError ? <Text style={styles.errorText}>{checkoutError}</Text> : null}
             {belowMinimumOrder ? <Text style={styles.errorText}>{t("minimumOrderAddMore")}</Text> : null}

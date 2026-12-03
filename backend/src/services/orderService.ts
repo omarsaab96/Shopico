@@ -1,5 +1,5 @@
 import { getCouponOrderNumber, couponOrderMessage, countQualifyingCouponOrders } from "../utils/couponOrder";
-import { calculateDeliveryFee } from "../utils/deliveryFee";
+import { calculateDeliveryFee, getRangeDeliveryPricing } from "../utils/deliveryFee";
 import { ProductUnit, assertProductQuantity, roundAmount } from "../utils/productUnits";
 import { staffOrderFilter, assertStaffOrderAvailable } from "../utils/orderCancellation";
 import { assertOrderCanRemainActive } from "../utils/orderRefund";
@@ -451,6 +451,7 @@ export const createOrder = async (
     couponCode?: string;
     couponCodes?: string[];
     currencyId?: string;
+    expectedDeliveryFee?: number;
     items?: CheckoutItemInput[];
   }
 ) => {
@@ -506,7 +507,10 @@ const createOrderWithLock = async (
     { lat: branch.lat, lng: branch.lng },
     { lat, lng }
   );
-  const deliveryFee = calculateDeliveryFee(distanceKm, settings.deliveryFreeKm, settings.deliveryRatePerKm);
+  const deliveryFee = calculateDeliveryFee(distanceKm, settings.deliveryFreeKm, settings.deliveryRatePerKm, settings);
+  if (payload.expectedDeliveryFee !== undefined && roundAmount(payload.expectedDeliveryFee) !== deliveryFee) {
+    throw { status: 409, code: "DELIVERY_PRICE_CHANGED", message: "Delivery pricing changed. Review the updated total before placing your order." };
+  }
 
   const requestedCodes = (payload.couponCodes && payload.couponCodes.length)
     ? payload.couponCodes
@@ -561,6 +565,7 @@ const createOrderWithLock = async (
       notes: payload.notes,
       subtotal,
       deliveryFee,
+      deliveryPricing: getRangeDeliveryPricing(distanceKm, settings.deliveryRanges),
       deliveryDistanceKm: distanceKm,
       discount,
       couponCode: couponResult.coupons[0]?.code,
@@ -623,9 +628,9 @@ export const estimateOrderDelivery = async (
     { lat: branch.lat, lng: branch.lng },
     { lat, lng }
   );
-  const deliveryFee = calculateDeliveryFee(distanceKm, settings.deliveryFreeKm, settings.deliveryRatePerKm);
+  const deliveryFee = calculateDeliveryFee(distanceKm, settings.deliveryFreeKm, settings.deliveryRatePerKm, settings);
 
-  return { distanceKm, deliveryFee, openingStatus: getOpeningStatus(branch) };
+  return { distanceKm, deliveryFee, deliveryPricing: getRangeDeliveryPricing(distanceKm, settings.deliveryRanges), openingStatus: getOpeningStatus(branch) };
 };
 
 const assertDriverCanChange = (

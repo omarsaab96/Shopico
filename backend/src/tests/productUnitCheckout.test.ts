@@ -167,6 +167,42 @@ test("refunds retain the order's gram unit and rate after the product changes", 
   expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(880);
 });
 
+test.each([[1, 0], [2, 15], [3, 15], [3.2, 20], [4.2, 25]])("range delivery at %s km has identical estimated and charged fees", async (distance, fee) => {
+  vi.mocked(getRouteDistanceKm).mockResolvedValue(distance);
+  await Settings.create({ branchId, deliveryFreeKm: 1, deliveryRanges: [{ upToKm: 1, price: 0 }, { upToKm: 3, price: 15 }, { upToKm: null, price: 5 }] });
+  const estimate = await estimateOrderDelivery(userId, branchId, { lat: 0, lng: 0 });
+  await submit(inputs(), "WALLET");
+  const order = await Order.findOne({ user: userId }).orFail();
+  expect(estimate.deliveryFee).toBe(fee);
+  expect(order.deliveryFee).toBe(fee);
+  expect(order.total).toBe(205 + fee);
+  expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(1000 - order.total);
+});
+
+test("range tables persist through settings updates and invalid tables do not overwrite saved prices", async () => {
+  const deliveryRanges = [{ upToKm: 0.5, price: 0 }, { upToKm: 2.5, price: 12.5 }, { upToKm: null, price: 25 }];
+  await updateSettings(branchId, { deliveryRanges });
+  expect((await getSettings(branchId)).deliveryRanges?.map(range => ({ upToKm: range.upToKm, price: range.price }))).toEqual(deliveryRanges);
+  await expect(updateSettings(branchId, { deliveryRanges: [{ upToKm: 1, price: 10 }] })).rejects.toThrow();
+  vi.mocked(getRouteDistanceKm).mockResolvedValue(2.5);
+  expect((await estimateOrderDelivery(userId, branchId, { lat: 0, lng: 0 })).deliveryFee).toBe(12.5);
+});
+
+test("orders store the same delivery pricing breakdown as estimates and keep it after settings change", async () => {
+  vi.mocked(getRouteDistanceKm).mockResolvedValue(4.2);
+  const deliveryRanges = [{ upToKm: 1, price: 0 }, { upToKm: 3, price: 15 }, { upToKm: null, price: 5 }];
+  await updateSettings(branchId, { deliveryRanges });
+  const estimate = await estimateOrderDelivery(userId, branchId, { lat: 0, lng: 0 });
+  expect(estimate.deliveryPricing).toMatchObject({ kind: "ADDITIONAL_KM", fromKm: 3, baseFee: 15, ratePerKm: 5, additionalKm: 2, fee: 25 });
+  await submit(inputs(), "WALLET");
+  const order = await Order.findOne({ user: userId }).orFail();
+  expect(order.deliveryPricing).toEqual(estimate.deliveryPricing);
+  expect(order.deliveryFee).toBe(25);
+  await updateSettings(branchId, { deliveryRanges: [{ upToKm: null, price: 100 }] });
+  expect((await Order.findById(order._id).orFail()).deliveryPricing).toEqual(estimate.deliveryPricing);
+  expect((await estimateOrderDelivery(userId, branchId, { lat: 0, lng: 0 })).deliveryFee).toBe(500);
+});
+
 test("fractional delivery distance has identical estimated and charged fees", async () => {
   vi.mocked(getRouteDistanceKm).mockResolvedValue(93.69);
   await Settings.create({ branchId, deliveryFreeKm: 1, deliveryRatePerKm: 5 });
@@ -612,3 +648,49 @@ test("saved cancellation seconds apply to new orders in the selected branch only
   expect(await Order.countDocuments({ user: userId, ...staffOrderFilter() })).toBe(1);
   expect((await getSettings(otherBranchId)).orderCancellationWindowSeconds).toBe(75);
 });
+
+test("stale delivery quotes are rejected before charging the wallet", async () => {
+  vi.mocked(getRouteDistanceKm).mockResolvedValue(4.2);
+  await updateSettings(branchId, { deliveryRanges: [{ upToKm: 3, price: 15 }, { upToKm: null, price: 5 }] });
+  await expect(createOrder(userId, branchId, { address: "Test", lat: 0, lng: 0, paymentMethod: "WALLET", items: inputs(), expectedDeliveryFee: 15 })).rejects.toMatchObject({ status: 409, code: "DELIVERY_PRICE_CHANGED" });
+  expect(await Order.countDocuments()).toBe(0);
+  expect((await Wallet.findOne({ user: userId }).orFail()).balance).toBe(1000);
+});
+
+test("admin settings API persists range prices and customer estimates and orders use those database values", async () => {
+  const { default: app } = await import("../app");
+  const { signAccessToken } = await import("../services/tokenService");
+  const admin = await User.create({ name: "Admin", email: "pricing-admin@test.com", role: "admin", branchIds: [branchId], permissions: ["settings:view", "settings:manage"] });
+  const customer = await User.findById(userId).orFail();
+  const server = app.listen(0);
+  await new Promise<void>(resolve => server.once("listening", resolve));
+  const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
+  const headers = (actor: any) => ({ Authorization: `Bearer ${signAccessToken(actor)}`, "x-branch-id": branchId, "Content-Type": "application/json" });
+  const deliveryRanges = [{ upToKm: 1, price: 0 }, { upToKm: 3, price: 15 }, { upToKm: null, price: 5 }];
+  try {
+    const current = (await getSettings(branchId)).toObject();
+    const denied = await fetch(`${base}/settings`, { method: "PUT", headers: headers(customer), body: JSON.stringify({ ...current, deliveryRanges }) });
+    expect(denied.status).toBe(403);
+    const saved = await fetch(`${base}/settings`, { method: "PUT", headers: headers(admin), body: JSON.stringify({ ...current, deliveryRanges }) });
+    expect(saved.status).toBe(200);
+    expect((await saved.json() as any).data.deliveryRanges).toEqual(deliveryRanges);
+    expect((await Settings.findOne({ branchId }).lean())?.deliveryRanges).toEqual(deliveryRanges);
+    const loaded = await fetch(`${base}/settings`, { headers: headers(admin) });
+    expect((await loaded.json() as any).data.deliveryRanges).toEqual(deliveryRanges);
+    vi.mocked(getRouteDistanceKm).mockResolvedValue(4.2);
+    const estimateResponse = await fetch(`${base}/orders/delivery-estimate`, { method: "POST", headers: headers(customer), body: JSON.stringify({ lat: 0, lng: 0 }) });
+    expect(estimateResponse.status).toBe(200);
+    const estimate = (await estimateResponse.json() as any).data;
+    expect(estimate.deliveryFee).toBe(25);
+    expect(estimate.deliveryPricing).toMatchObject({ baseFee: 15, additionalKm: 2, ratePerKm: 5, fee: 25 });
+    const placed = await fetch(`${base}/orders`, { method: "POST", headers: headers(customer), body: JSON.stringify({ address: "Test address", lat: 0, lng: 0, paymentMethod: "CASH_ON_DELIVERY", items: inputs(), expectedDeliveryFee: 25 }) });
+    expect(placed.status).toBe(201);
+    const created = (await placed.json() as any).data;
+    expect(created.deliveryFee).toBe(25);
+    expect(created.deliveryPricing).toEqual(estimate.deliveryPricing);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}, 20000);

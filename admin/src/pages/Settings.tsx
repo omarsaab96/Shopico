@@ -1,3 +1,4 @@
+import DeliveryRangeSlider from "../components/DeliveryRangeSlider";
 import NotificationSoundSettings from "../components/NotificationSoundSettings";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -34,7 +35,13 @@ const SettingsPage = () => {
     setLoading(true);
     Promise.all([fetchSettings(), fetchCurrencies()])
       .then(([settingsData, currencyData]) => {
-        setSettings(settingsData);
+        setSettings({
+          ...settingsData, deliveryRanges: settingsData.deliveryRanges?.length ? settingsData.deliveryRanges : [
+            { upToKm: settingsData.deliveryFreeKm > 0 ? settingsData.deliveryFreeKm : 1, price: 0 },
+            { upToKm: Math.max((settingsData.deliveryFreeKm || 1) + 1, settingsData.deliveryRangeEndKm ?? 3), price: settingsData.deliveryRangeFee ?? 15 },
+            { upToKm: null, price: settingsData.deliveryAdditionalRatePerKm ?? 5 },
+          ]
+        });
         setCurrencies(currencyData.filter((currency) => currency.isActive));
       })
       .finally(() => setLoading(false));
@@ -71,10 +78,20 @@ const SettingsPage = () => {
     e.preventDefault();
     if (!canManage) return;
     if (saving || qrUploading || qrEditorFile) return;
+    const ranges = settings.deliveryRanges || [];
+    if (!ranges.length || ranges.some((range, index) => !Number.isFinite(range.price) || range.price < 0 ||
+      (index === ranges.length - 1 ? range.upToKm !== null : range.upToKm === null || !Number.isFinite(range.upToKm) || range.upToKm > 300 || range.upToKm <= (index ? ranges[index - 1].upToKm! : 0)))) {
+      setSaveError(t("delivery.invalidRanges"));
+      return;
+    }
     setSaving(true);
     setSaveError("");
     try {
       const res = await updateSettings(settings);
+      if (!res.deliveryRanges?.length) {
+        setSaveError(t("delivery.saveFailed"));
+        return;
+      }
       setSettings(res);
     } catch (error: any) {
       setSaveError(error?.response?.data?.message || t("settingsSaveFailed"));
@@ -165,7 +182,7 @@ const SettingsPage = () => {
 
   return (
     <>
-      
+
       <form className="form" onSubmit={submit}>
         <Card title={t("settings.operational")} subTitle="">
           <div className="settingsFieldRow">
@@ -233,7 +250,7 @@ const SettingsPage = () => {
               style={{ textAlign: lang === "ar" ? "right" : "left" }}
               value={settings.supportPhone || ""}
               onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
-              pattern="[+0-9 ()-]*"
+              pattern={String.raw`[+0-9 \(\)\-]*`}
               maxLength={40}
               placeholder="+963 ..."
               disabled={!canManage}
@@ -241,31 +258,13 @@ const SettingsPage = () => {
             />
           </div>
 
-          <div className="settingsFieldRow">
-            <label htmlFor="deliveryFreeKmField">
-              {t("deliveryFreeKm")}
-            </label>
-            <input
-              type="number"
-              value={settings.deliveryFreeKm}
-              onChange={(e) => updateField("deliveryFreeKm", Number(e.target.value))}
-              disabled={!canManage}
-              id="deliveryFreeKmField"
-            />
-          </div>
-
-          <div className="settingsFieldRow">
-            <label htmlFor="deliveryRatePerKmField">
-              {t("deliveryRatePerKm")}
-            </label>
-            <input
-              type="number"
-              value={settings.deliveryRatePerKm}
-              onChange={(e) => updateField("deliveryRatePerKm", Number(e.target.value))}
-              disabled={!canManage}
-              id="deliveryRatePerKmField"
-            />
-          </div>
+          {/* <div className="settingsFieldRow">
+            <label>{t("delivery.ranges")}</label>
+            <span className="muted">{t("delivery.rangesHint")}</span>
+            <DeliveryRangeSlider key={selectedBranchId} ranges={settings.deliveryRanges || []} disabled={!canManage || saving}
+              currency={currencies.find(currency => currency.isPrimary) ? getCurrencySymbol(currencies.find(currency => currency.isPrimary)!) : t("currencySymbol.SYP")}
+              onChange={deliveryRanges => setSettings({ ...settings, deliveryRanges })} />
+          </div> */}
 
           <div className="settingsFieldRow">
             <label htmlFor="minimumOrderAmountField">
@@ -401,6 +400,16 @@ const SettingsPage = () => {
           </div>
         </Card>
 
+        <Card title={t("delivery.ranges")} subTitle="">
+          <div className="settingsFieldRow">
+            {/* <label>{t("delivery.ranges")}</label> */}
+            {/* <span className="muted">{t("delivery.rangesHint")}</span> */}
+            <DeliveryRangeSlider key={selectedBranchId} ranges={settings.deliveryRanges || []} disabled={!canManage || saving}
+              currency={currencies.find(currency => currency.isPrimary) ? getCurrencySymbol(currencies.find(currency => currency.isPrimary)!) : t("currencySymbol.SYP")}
+              onChange={deliveryRanges => setSettings({ ...settings, deliveryRanges })} />
+          </div>
+        </Card>
+
         <NotificationSoundSettings />
 
         {saveError && <div className="error" role="alert">{saveError}</div>}
@@ -411,7 +420,7 @@ const SettingsPage = () => {
         )}
       </form>
 
-      
+
       {qrEditorFile && <ImageEditorModal file={qrEditorFile}
         onApply={file => { setQrEditorFile(null); void uploadQr(file); }}
         onCancel={() => setQrEditorFile(null)} />}

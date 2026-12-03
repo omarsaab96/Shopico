@@ -146,8 +146,13 @@ export interface Settings {
   shamCashQrUrl?: string;
   supportPhone?: string;
   _id: string;
+  deliveryRanges?: { upToKm: number | null; price: number }[];
   deliveryFreeKm: number;
   deliveryRatePerKm: number;
+  deliveryPricingMode?: "PER_KM" | "RANGES";
+  deliveryRangeEndKm?: number;
+  deliveryRangeFee?: number;
+  deliveryAdditionalRatePerKm?: number;
   minimumOrderAmount: number;
   orderCancellationWindowSeconds: number;
   allowMultipleCoupons: boolean;

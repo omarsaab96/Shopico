@@ -1,5 +1,6 @@
 import { DriverDeliveryConflictError, SINGLE_DRIVER_DELIVERY_INDEX } from "../utils/driverDelivery";
 import { ProductUnit } from "../utils/productUnits";
+import type { DeliveryPricingBreakdown } from "../utils/deliveryFee";
 import { notificationOutbox } from "../notifications/outbox";
 import mongoose, { Document, Schema, Types } from "mongoose";
 import { OrderStatus, PaymentMethod } from "../types";
@@ -84,6 +85,7 @@ export interface IOrder extends Document {
   notes?: string;
   subtotal: number;
   deliveryFee: number;
+  deliveryPricing?: DeliveryPricingBreakdown | null;
   deliveryDistanceKm: number;
   discount: number;
   couponCode?: string;
@@ -192,6 +194,7 @@ const OrderSchema = new Schema<IOrder>(
     notes: { type: String },
     subtotal: { type: Number, required: true },
     deliveryFee: { type: Number, required: true },
+    deliveryPricing: { type: Schema.Types.Mixed, default: null },
     deliveryDistanceKm: { type: Number, required: true },
     discount: { type: Number, default: 0 },
     couponCode: { type: String },
