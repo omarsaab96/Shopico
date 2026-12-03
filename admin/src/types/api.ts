@@ -55,6 +55,7 @@ export interface Product {
   description?: string;
   barcode?: string;
   price: number;
+  marketValue?: number;
   promoPrice?: number;
   isPromoted?: boolean;
   isAvailable: boolean;

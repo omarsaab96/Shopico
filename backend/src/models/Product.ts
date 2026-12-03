@@ -26,6 +26,7 @@ export interface IProduct extends Document {
   description?: string;
   barcode?: string;
   price: number;
+  marketValue?: number;
   promoPrice?: number;
   isPromoted: boolean;
   categories: Types.ObjectId[] | string[];
@@ -70,6 +71,7 @@ const ProductSchema = new Schema<IProduct>(
     description: { type: String },
     barcode: { type: String, sparse: true },
     price: { type: Number, required: true },
+    marketValue: { type: Number, min: 0 },
     promoPrice: { type: Number },
     isPromoted: { type: Boolean, default: false },
     categories: { type: [Schema.Types.ObjectId], ref: "Category", default: [] },
