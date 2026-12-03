@@ -94,6 +94,9 @@ export interface OrderRefund {
   at: string;
 }
 export interface Order {
+  isLocked?: boolean;
+  lockedAt?: string | null;
+  lockedBy?: string | null;
   refundTotal?: number;
   refunds?: OrderRefund[];
   _id: string;

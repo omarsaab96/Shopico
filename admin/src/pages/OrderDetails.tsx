@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext";
 import { isDriverAssignmentLocked } from "../utils/orderDriver";
 import { confirmAction } from "../utils/confirmation";
 import ModalSurface from "../components/ModalSurface";
@@ -49,6 +50,8 @@ const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; emb
   const id = orderId || routeId;
   const navigate = useNavigate();
   const { t, tStatus, lang } = useI18n();
+  const { user } = useAuth();
+  const [lockSaving, setLockSaving] = useState(false);
   const { can, canAny } = usePermissions();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +74,7 @@ const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; emb
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
   const canViewOrders = can("orders:view");
-  const canUpdateOrders = canViewOrders && can("orders:update");
+  const canUpdateOrders = canViewOrders && can("orders:update") && !order?.isLocked && !lockSaving;
   const canViewCoupons = can("coupons:view");
   const canViewUsersPage = can("users:view");
   const canViewUserAbout = canAny(...USER_ABOUT_VIEW_PERMISSIONS);
@@ -348,6 +351,21 @@ const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; emb
 
   return (
     <div className="grid">
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {order.isLocked && <strong role="status">{t("orders.locked")}</strong>}
+        {user?.role === "admin" && <button type="button" className="ghost-btn" disabled={lockSaving || driverSaving || statusSaving} onClick={async () => {
+          setLockSaving(true);
+          setDetailsError("");
+          setActivePicker(null);
+          setDriverRequiredStatus(null);
+          try {
+            await api.put(`/orders/${order._id}/lock`, { isLocked: !order.isLocked });
+            await refreshOrder(order._id);
+          } catch (err: any) {
+            setDetailsError(err?.response?.data?.message || err.message);
+          } finally { setLockSaving(false); }
+        }}>{t(order.isLocked ? "orders.unlock" : "orders.lock")}</button>}
+      </div>
       {!embedded && <div className="page-header"
         style={{
           flexDirection: 'column',

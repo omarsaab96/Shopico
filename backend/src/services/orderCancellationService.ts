@@ -9,7 +9,7 @@ export async function skipCustomerCancellationWindow(orderId: string, userId: Ty
   if (String(userId) !== CANCELLATION_SKIP_USER_ID) throw { status: 403, message: "Skipping the cancellation window is not available" };
   const now = new Date();
   const updated = await Order.findOneAndUpdate({
-    _id: orderId, user: userId, status: "PENDING", cancelledByCustomer: { $ne: true }, cancellationUntil: { $gt: now },
+    _id: orderId, isLocked: { $ne: true }, user: userId, status: "PENDING", cancelledByCustomer: { $ne: true }, cancellationUntil: { $gt: now },
   }, {
     $set: { cancellationUntil: now, "notificationOutbox.$[created].notBefore": now },
     $inc: { __v: 1 },
@@ -17,12 +17,14 @@ export async function skipCustomerCancellationWindow(orderId: string, userId: Ty
   if (updated) return;
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw { status: 404, message: "Order not found" };
+  if (order.isLocked) throw { status: 409, message: "This order is locked" };
   if (order.cancelledByCustomer || order.status !== "PENDING") throw { status: 409, message: "Order is no longer awaiting release" };
 }
 
 export async function cancelCustomerOrder(orderId: string, userId: Types.ObjectId) {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw { status: 404, message: "Order not found" };
+  if (order.isLocked) throw { status: 409, message: "This order is locked" };
   if (!order.cancelledByCustomer) {
     const now = new Date();
     if (!order.cancellationUntil || order.cancellationUntil <= now || order.status !== "PENDING") {
@@ -35,7 +37,7 @@ export async function cancelCustomerOrder(orderId: string, userId: Types.ObjectI
     // The deadline check, cancellation and recoverable refund are one atomic write.
     // A request arriving at the deadline cannot race staff access or credit twice.
     const updated = await Order.findOneAndUpdate({
-      _id: order._id, user: userId, status: "PENDING", cancelledByCustomer: { $ne: true },
+      _id: order._id, isLocked: { $ne: true }, user: userId, status: "PENDING", cancelledByCustomer: { $ne: true },
       cancellationUntil: { $gt: new Date() }, __v: order.__v,
     }, {
       $set: { status: "CANCELLED", cancelledByCustomer: true, refundTotal: order.total },

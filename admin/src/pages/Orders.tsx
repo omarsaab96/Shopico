@@ -494,7 +494,7 @@ const OrdersPage = () => {
           collisionDetection={args => args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args)}
           onDragStart={({ active }) => {
             const order = orders.find(item => item._id === active.id);
-            if (!order || !canUpdateOrders || boardUpdatingId) return;
+            if (!order || order.isLocked || !canUpdateOrders || boardUpdatingId) return;
             mutatingRef.current = true;
             setDraggedOrder(order);
             setDragStatus(basketStatus(order));
@@ -506,7 +506,7 @@ const OrdersPage = () => {
             setDraggedOrder(null);
             setDragStatus(null);
             const status = over ? String(over.id) : "";
-            if (!order || !canUpdateOrders || !statuses.includes(status) || status === basketStatus(order)) {
+            if (!order || order.isLocked || !canUpdateOrders || !statuses.includes(status) || status === basketStatus(order)) {
               mutatingRef.current = false;
               return;
             }
@@ -531,7 +531,7 @@ const OrdersPage = () => {
                         <span className="skeleton-line w-100" />
                       </div>
                     )) : group.length === 0 ? <p className="orders-basket-empty muted">{t("noOrders")}</p> : group.map(order => (
-                      <OrderDragCard key={order._id} id={order._id} disabled={!canUpdateOrders || boardUpdatingId !== null} label={`${t("orders.dragOrder")} #${order._id.slice(-6)}`} colorCode={tStatus(status)}>
+                      <OrderDragCard key={order._id} id={order._id} disabled={order.isLocked || !canUpdateOrders || boardUpdatingId !== null} label={`${t("orders.dragOrder")} #${order._id.slice(-6)}`} colorCode={tStatus(status)}>
                         {renderBasketCard(order)}
                       </OrderDragCard>
                     ))}
@@ -657,7 +657,7 @@ const OrdersPage = () => {
                     )}
                   </td>
                   <td>
-                    {canUpdateOrders ? (
+                    {canUpdateOrders && !order.isLocked ? (
                       editingId === order._id ? (
                         <div style={{ display: "flex", gap: 5 }}>
                           <button

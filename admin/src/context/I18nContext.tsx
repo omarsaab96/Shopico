@@ -4,6 +4,9 @@ type Language = "en" | "ar";
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
+    "orders.lock": "Lock order",
+    "orders.unlock": "Unlock order",
+    "orders.locked": "Order locked ? changes are disabled",
     "unit": "Selling unit",
     "unit.piece": "Piece / package",
     "unit.g": "Gram (g)",
@@ -449,6 +452,9 @@ const translations: Record<Language, Record<string, string>> = {
   },
 
   ar: {
+    "orders.lock": "??? ?????",
+    "orders.unlock": "????? ??? ?????",
+    "orders.locked": "????? ???? ? ????????? ?????",
     "unit": "وحدة البيع",
     "unit.piece": "قطعة / عبوة",
     "unit.g": "غرام (غ)",

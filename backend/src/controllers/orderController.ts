@@ -1,3 +1,4 @@
+import { Order } from "../models/Order";
 import { cancelCustomerOrder, skipCustomerCancellationWindow } from "../services/orderCancellationService";
 import { previewOrderItemRefund, refundOrderItem } from "../services/orderRefundService";
 import { refundItemPreviewSchema, refundItemSchema } from "../validators/orderValidators";
@@ -148,4 +149,19 @@ export const skipCancellationWindow = catchAsync(async (req: AuthRequest, res) =
   await skipCustomerCancellationWindow(req.params.id, req.user!._id);
   const order = await getOrderById(req.params.id, req.user!._id);
   sendSuccess(res, order ? { ...order.toObject(), serverTime: new Date() } : order, "Cancellation window skipped");
+});
+
+export const setOrderLock = catchAsync(async (req: AuthRequest, res) => {
+  if (typeof req.body?.isLocked !== "boolean") return res.status(400).json({ success: false, message: "isLocked must be a boolean" });
+  const order = await Order.findOne({ _id: req.params.id, branchId: req.branchId });
+  if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+  if (req.body.isLocked && order.refunds.some(refund => refund.settlementStatus === "PENDING")) {
+    return res.status(409).json({ success: false, message: "Wait for pending refunds to complete before locking this order" });
+  }
+  order.isLocked = req.body.isLocked;
+  order.lockedAt = order.isLocked ? new Date() : null;
+  order.lockedBy = order.isLocked ? req.user!._id : null;
+  order.$locals.changingOrderLock = true;
+  await order.save();
+  sendSuccess(res, order, order.isLocked ? "Order locked" : "Order unlocked");
 });

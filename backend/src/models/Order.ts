@@ -54,6 +54,9 @@ export interface ICashSettlement {
 }
 
 export interface IOrder extends Document {
+  isLocked: boolean;
+  lockedAt?: Date | null;
+  lockedBy?: Types.ObjectId | string | null;
   openingStatus?: { isOpen: boolean; nextOpeningAt: string | null; timeZone: string };
   user: Types.ObjectId | string;
   items: IOrderItem[];
@@ -131,6 +134,9 @@ const DriverLocationSchema = new Schema<IOrderDriverLocation>(
 
 const OrderSchema = new Schema<IOrder>(
   {
+    isLocked: { type: Boolean, default: false },
+    lockedAt: { type: Date, default: null },
+    lockedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     openingStatus: { isOpen: Boolean, nextOpeningAt: String, timeZone: String },
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
     items: { type: [OrderItemSchema], required: true },
@@ -214,6 +220,18 @@ OrderSchema.pre("save", async function () {
   const otherDelivery = await Order.exists({ _id: { $ne: this._id }, driverId: this.driverId, status: "SHIPPING" });
   if (otherDelivery) throw new DriverDeliveryConflictError();
 });
+
+// Optimistic concurrency prevents a document loaded before a lock from saving over it.
+OrderSchema.pre("save", async function () {
+  if (this.isNew) return;
+  if (this.$locals.changingOrderLock) return;
+  if (this.isModified("isLocked") || this.isModified("lockedAt") || this.isModified("lockedBy") ||
+      await Order.exists({ _id: this._id, isLocked: true })) {
+    throw { status: 409, code: "ORDER_LOCKED", message: "This order is locked. Only the admin can unlock it before changes are made." };
+  }
+});
+
+OrderSchema.post("save", function (doc) { delete doc.$locals.changingOrderLock; });
 
 notificationOutbox(OrderSchema, "order");
 

@@ -1,3 +1,4 @@
+import { setOrderLock } from "../controllers/orderController";
 import { cancelOrder, skipCancellationWindow } from "../controllers/orderController";
 import { previewItemRefund, adminRefundItem } from "../controllers/orderController";
 import { Router } from "express";
@@ -44,6 +45,7 @@ router.post("/:id/cancel", authenticate, authorize("customer"), cancelOrder);
 router.post("/:id/skip-cancellation", authenticate, skipCancellationWindow);
 router.post("/:id/refund-item/preview", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, previewItemRefund);
 router.post("/:id/refund-item", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, adminRefundItem);
+router.put("/:id/lock", authenticate, authorize("admin"), requireBranchContext, setOrderLock);
 router.put("/:id", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, adminUpdateOrderDetails);
 router.put("/:id/status", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, adminUpdateOrder);
 router.put(
