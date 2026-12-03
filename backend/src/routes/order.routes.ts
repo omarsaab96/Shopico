@@ -1,3 +1,4 @@
+import { listReplacementProducts, previewItemReplacement, adminReplaceItem } from "../controllers/orderController";
 import { adminDeleteOrder, setOrderLock } from "../controllers/orderController";
 import { cancelOrder, skipCancellationWindow } from "../controllers/orderController";
 import { previewItemRefund, adminRefundItem } from "../controllers/orderController";
@@ -43,6 +44,9 @@ router.post("/delivery-estimate", authenticate, requireBranchContext, estimateDe
 router.post("/", authenticate, requireBranchContext, createOrderHandler);
 router.post("/:id/cancel", authenticate, authorize("customer"), cancelOrder);
 router.post("/:id/skip-cancellation", authenticate, skipCancellationWindow);
+router.get("/:id/replacement-products", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, listReplacementProducts);
+router.post("/:id/replace-item/preview", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, previewItemReplacement);
+router.post("/:id/replace-item", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, adminReplaceItem);
 router.post("/:id/refund-item/preview", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, previewItemRefund);
 router.post("/:id/refund-item", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, adminRefundItem);
 router.delete("/:id", authenticate, authorize("admin"), requireBranchContext, adminDeleteOrder);

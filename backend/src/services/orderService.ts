@@ -902,13 +902,14 @@ export const deleteOrder = async (orderId: string, branchId: string) => {
   const order = await Order.findOne({ _id: orderId, branchId });
   if (!order) throw { status: 404, message: "Order not found" };
   if (order.isLocked) throw { status: 409, message: "Unlock this order before deleting it" };
-  if (order.refunds.some(refund => refund.settlementStatus === "PENDING")) {
+  if ((order.refunds.some(refund => refund.settlementStatus === "PENDING") || order.replacements.some(entry => entry.settlementStatus === "PENDING"))) {
     throw { status: 409, message: "Wait for pending refunds to complete before deleting this order" };
   }
   // The version and eligibility checks are atomic with deletion, including a concurrent lock or refund.
   const result = await Order.deleteOne({
     _id: order._id, branchId, __v: order.__v, isLocked: { $ne: true },
     "refunds.settlementStatus": { $ne: "PENDING" },
+    "replacements.settlementStatus": { $ne: "PENDING" },
   });
   if (!result.deletedCount) throw { status: 409, message: "Order changed. Refresh and try again" };
   await syncDriverStatus(order.driverId);

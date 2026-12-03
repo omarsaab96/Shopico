@@ -590,6 +590,11 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
               <div className="detailsLabel">{t("total")}</div>
               <div className="detailsValue"><strong>{formatOrderMoney(order.total)}</strong></div>
             </div>
+            {!!order.replacements?.length && <>
+              <div className="detailsRow"><div className="detailsLabel">{t("orders.replacementBalanceDue")}</div><div className="detailsValue"><strong>{formatOrderMoney(order.replacementBalanceDue || 0)}</strong></div></div>
+              <div className="detailsRow"><div className="detailsLabel">{t("orders.replacementWalletCredit")}</div><div className="detailsValue">{formatOrderMoney(order.replacementWalletCredit || 0)}</div></div>
+              <div className="detailsRow"><div className="detailsLabel">{t("orders.cashDueOnDelivery")}</div><div className="detailsValue"><strong>{formatOrderMoney(order.status === "CANCELLED" ? 0 : order.paymentStatus === "CONFIRMED" ? order.replacementBalanceDue || 0 : order.total)}</strong></div></div>
+            </>}
             {!!order.refundTotal && <div className="detailsRow">
               <div className="detailsLabel">{t("orders.refundTotal")}</div>
               <div className="detailsValue">{formatOrderMoney(order.refundTotal)}</div>

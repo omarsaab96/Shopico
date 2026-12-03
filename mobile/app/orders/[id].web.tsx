@@ -1,3 +1,4 @@
+import OrderReplacementBalance from "../../components/OrderReplacementBalance";
 import { formatQuantity } from "../../lib/productUnits";
 import OrderCancellation from "../../components/OrderCancellation";
 import { DeviceEventEmitter } from "react-native";
@@ -114,6 +115,7 @@ export default function OrderDetailWeb() {
             <Text style={styles.sectionLabel}>{t("deliveryFeeDiscount")}</Text>
             <Text style={[styles.sectionValue, { color: palette.accent }]}>−{formatMoney(deliveryDiscount, orderCurrency)}</Text>
           </View>}
+              <OrderReplacementBalance order={order} currency={orderCurrency} />
           <Text style={styles.sectionTitle}>{t("total") ?? "Total"}</Text>
           <Text style={styles.sectionValue}>{formatMoney(order.total || 0, orderCurrency)}</Text>
         </View>

@@ -447,3 +447,23 @@ export const refundOrderItem = async (orderId: string, payload: {
   const res = await api.post<{ data: Order }>(`/orders/${orderId}/refund-item`, payload);
   return res.data.data;
 };
+
+export type ReplacementInput = { itemIndex: number; quantity: number; productId: string; variantId?: string; replacementQuantity: number };
+export type ItemReplacementPreview = {
+  token: string; originalAmount: number; replacementAmount: number; difference: number;
+  price: number; newTotal: number; walletAmount: number; walletCurrency: Currency;
+  walletCredit: number; balanceDue: number; cashToCollect: number; replacementName: string;
+  replacementUnit: string; replacementUnitLabel?: string;
+};
+export const fetchReplacementProducts = async (orderId: string, q: string) => {
+  const res = await api.get<{ data: Product[] }>(`/orders/${orderId}/replacement-products`, { params: { q } });
+  return res.data.data;
+};
+export const previewOrderItemReplacement = async (orderId: string, payload: ReplacementInput) => {
+  const res = await api.post<{ data: ItemReplacementPreview }>(`/orders/${orderId}/replace-item/preview`, payload);
+  return res.data.data;
+};
+export const replaceOrderItem = async (orderId: string, payload: ReplacementInput & { requestId: string; expectedPreview: string }) => {
+  const res = await api.post<{ data: Order }>(`/orders/${orderId}/replace-item`, payload);
+  return res.data.data;
+};

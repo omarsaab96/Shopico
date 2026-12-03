@@ -71,3 +71,15 @@ export const refundItemSchema = refundItemPreviewSchema.extend({
   expectedCancelOrder: z.boolean(),
   expectedPaymentStatus: z.enum(["PENDING", "CONFIRMED"]),
 });
+
+export const replacementPreviewSchema = z.object({
+  itemIndex: z.number().int().nonnegative(),
+  quantity: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  productId: z.string().regex(/^[a-f\d]{24}$/i),
+  variantId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+  replacementQuantity: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
+export const replacementItemSchema = replacementPreviewSchema.extend({
+  requestId: z.string().uuid(),
+  expectedPreview: z.string().regex(/^[a-f\d]{64}$/i),
+});

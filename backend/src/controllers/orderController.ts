@@ -1,3 +1,5 @@
+import { findReplacementProducts, previewOrderReplacement, replaceOrderItem } from "../services/orderReplacementService";
+import { replacementPreviewSchema, replacementItemSchema } from "../validators/orderValidators";
 import { Order } from "../models/Order";
 import { cancelCustomerOrder, skipCustomerCancellationWindow } from "../services/orderCancellationService";
 import { previewOrderItemRefund, refundOrderItem } from "../services/orderRefundService";
@@ -156,7 +158,7 @@ export const setOrderLock = catchAsync(async (req: AuthRequest, res) => {
   if (typeof req.body?.isLocked !== "boolean") return res.status(400).json({ success: false, message: "isLocked must be a boolean" });
   const order = await Order.findOne({ _id: req.params.id, branchId: req.branchId });
   if (!order) return res.status(404).json({ success: false, message: "Order not found" });
-  if (req.body.isLocked && order.refunds.some(refund => refund.settlementStatus === "PENDING")) {
+  if (req.body.isLocked && (order.refunds.some(refund => refund.settlementStatus === "PENDING") || order.replacements.some(entry => entry.settlementStatus === "PENDING"))) {
     return res.status(409).json({ success: false, message: "Wait for pending refunds to complete before locking this order" });
   }
   order.isLocked = req.body.isLocked;
@@ -171,4 +173,18 @@ export const adminDeleteOrder = catchAsync(async (req: AuthRequest, res) => {
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
   await deleteOrder(req.params.id, req.branchId);
   sendSuccess(res, null, "Order deleted");
+});
+
+export const listReplacementProducts = catchAsync(async (req, res) => {
+  if (!req.branchId) return res.status(400).json({ message: "Branch access required" });
+  sendSuccess(res, await findReplacementProducts(req.params.id, req.branchId, String(req.query.q || "")));
+});
+export const previewItemReplacement = catchAsync(async (req, res) => {
+  if (!req.branchId) return res.status(400).json({ message: "Branch access required" });
+  sendSuccess(res, await previewOrderReplacement(req.params.id, req.branchId, replacementPreviewSchema.parse(req.body)));
+});
+export const adminReplaceItem = catchAsync(async (req, res) => {
+  if (!req.branchId) return res.status(400).json({ message: "Branch access required" });
+  await replaceOrderItem(req.params.id, req.branchId, req.user!._id, replacementItemSchema.parse(req.body));
+  sendSuccess(res, await getOrderById(req.params.id, undefined, req.branchId), "Item replaced");
 });

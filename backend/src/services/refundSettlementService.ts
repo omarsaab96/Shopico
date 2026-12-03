@@ -79,6 +79,40 @@ export async function recoverPendingRefunds() {
       catch { console.warn("Refund recovery will retry", { orderId: order._id.toString(), requestId: refund.requestId }); }
     }
   }
+  const replacements = Order.find({ "replacements.settlementStatus": "PENDING" }).select("_id branchId replacements").cursor();
+  for await (const order of replacements) {
+    for (const entry of order.replacements) {
+      if (entry.settlementStatus !== "PENDING") continue;
+      try { await settleOrderReplacement(String(order._id), String(order.branchId), entry.requestId); }
+      catch { console.warn("Replacement recovery will retry", { orderId: String(order._id), requestId: entry.requestId }); }
+    }
+  }
+}
+
+export async function settleOrderReplacement(orderId: string, branchId: string, requestId: string) {
+  const order = await Order.findOne({ _id: orderId, branchId });
+  const entry = order?.replacements.find(item => item.requestId === requestId);
+  if (!order || !entry || entry.settlementStatus !== "PENDING") return;
+  const key = `replacement:${orderId}:${requestId}`;
+  if (entry.walletAmount > 0) {
+    const receipt = await creditOnce(order.user, key, String(entry.currency), String(entry.primaryCurrency), entry.walletAmount);
+    await WalletTransaction.updateOne({ _id: recordId("ledger", key) }, { $setOnInsert: {
+      user: order.user, amount: receipt.amount, currency: entry.currency, type: "CREDIT", source: "ORDER_ITEM_REPLACEMENT",
+      reference: orderId, balanceAfter: receipt.balanceAfter,
+      metadata: { requestId, itemIndex: entry.itemIndex, actorId: entry.actor, branchId },
+    } }, { upsert: true });
+    const wallet = await Wallet.findOne({ user: order.user });
+    const user = await User.findById(order.user);
+    const balance = wallet?.balances.find(balance => String(balance.currency) === String(entry.currency))?.amount || 0;
+    if (user) await updateMembershipOnBalanceChange(user, balance, branchId, String(entry.currency));
+  }
+  await AuditLog.updateOne({ _id: recordId("audit", key) }, { $setOnInsert: {
+    user: entry.actor, type: "orders", action: "ORDER_ITEM_REPLACEMENT", result: "SUCCESS",
+    metadata: { orderId, branchId, requestId, itemIndex: entry.itemIndex, quantity: entry.quantity, productId: entry.productId, replacementQuantity: entry.replacementQuantity, difference: entry.difference, walletAmount: entry.walletAmount, balanceDue: entry.balanceDue },
+  } }, { upsert: true });
+  await Order.updateOne({ _id: orderId, replacements: { $elemMatch: { requestId, settlementStatus: "PENDING" } } }, {
+    $set: { "replacements.$.settlementStatus": "COMPLETED" }, $inc: { __v: 1 },
+  });
 }
 
 export function startRefundRecovery() {

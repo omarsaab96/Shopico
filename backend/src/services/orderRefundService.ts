@@ -13,6 +13,7 @@ async function refundContext(order: IOrder, itemIndex: number, quantity: number)
     const freeDelivery = codes.length ? await Coupon.exists({ branchId: order.branchId, code: { $in: codes }, freeDelivery: true }) : false;
     order.deliveryDiscount = freeDelivery ? Math.min(order.deliveryFee, order.couponDiscount || 0) : 0;
   }
+  if (order.replacements.some(entry => entry.settlementStatus === "PENDING")) throw { status: 409, message: "Wait for pending replacement adjustments" };
   const calculation = calculateItemRefund(order, itemIndex, quantity);
   const primary = await Currency.findOne({ branchId: order.branchId, isPrimary: true });
   if (!primary) throw { status: 400, message: "Primary currency not configured" };
@@ -21,7 +22,8 @@ async function refundContext(order: IOrder, itemIndex: number, quantity: number)
   const rate = order.currencyExchangeRate ?? (currency.isPrimary ? 1 : currency.exchangeRate);
   if (!Number.isFinite(rate) || rate <= 0) throw { status: 400, message: "Invalid order currency exchange rate" };
   const creditWallet = order.paymentStatus === "CONFIRMED";
-  return { ...calculation, primary, currency, rate, creditWallet, walletAmount: creditWallet ? refundMoney(calculation.amount / rate) : 0 };
+  const debtReduction = Math.min(order.replacementBalanceDue || 0, calculation.amount);
+  return { ...calculation, primary, currency, rate, creditWallet, debtReduction, walletAmount: creditWallet ? refundMoney((calculation.amount - debtReduction) / rate) : 0 };
 }
 
 export async function previewOrderItemRefund(orderId: string, branchId: string, itemIndex: number, quantity: number) {
@@ -61,6 +63,7 @@ export async function refundOrderItem(orderId: string, branchId: string, actorId
     order.subtotal = result.subtotal;
     order.discount = result.discount;
     order.total = result.total;
+    order.replacementBalanceDue = refundMoney(Math.max(0, (order.replacementBalanceDue || 0) - result.debtReduction));
     order.deliveryFee = result.deliveryFee;
     order.deliveryDiscount = result.deliveryDiscount;
     if (result.cancelOrder) {

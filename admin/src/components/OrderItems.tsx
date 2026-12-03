@@ -1,3 +1,5 @@
+import ReplacementItemModal from "./ReplacementItemModal";
+import ModalSurface from "./ModalSurface";
 import { unitLabel } from "../utils/productUnits";
 import { useEffect, useState } from "react";
 import Card from "./Card";
@@ -15,12 +17,14 @@ type Props = {
 
 export default function OrderItems({ order, canRefund, onChange, formatMoney, currencySymbol }: Props) {
   const { t, lang } = useI18n();
+  const [choiceIndex, setChoiceIndex] = useState<number | null>(null);
+  const [replacementIndex, setReplacementIndex] = useState<number | null>(null);
   const [editor, setEditor] = useState<{ itemIndex: number; quantity: number; requestId: string } | null>(null);
   const [preview, setPreview] = useState<ItemRefundPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const hasPendingRefund = order.refunds?.some(refund => refund.settlementStatus === "PENDING") || false;
+  const hasPendingRefund = Boolean(order.refunds?.some(refund => refund.settlementStatus === "PENDING") || order.replacements?.some(entry => entry.settlementStatus === "PENDING"));
   useEffect(() => {
     if (!hasPendingRefund || busy) return;
     let cancelled = false;
@@ -43,7 +47,7 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
       || variant?.sku || variant?.barcode || item.variantId || "";
   };
   const itemName = (item: OrderItem) => [name(item.product), variantLabel(item)].filter(Boolean).join(" — ");
-  const eligible = canRefund && ["PENDING", "PROCESSING"].includes(order.status);
+  const eligible = canRefund && !order.isLocked && ["PENDING", "PROCESSING"].includes(order.status);
   const selectedItem = editor ? order.items[editor.itemIndex] : null;
   const rawMoney = (amount: number, currency?: Currency | string) => `${amount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${currencySymbol(currency)}`;
 
@@ -90,10 +94,31 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
               <div>{name(item.product)}{label && <div className="muted">{label}</div>}</div>
             </div></td><td>{formatMoney(item.price)} / 1 {unitLabel(item, lang === "ar")}</td><td>{remaining} / {item.quantity} {unitLabel(item, lang === "ar")}</td>
             <td>{item.refundedQuantity || 0} {unitLabel(item, lang === "ar")}</td><td>{formatMoney(item.price * remaining)}</td>
-            {eligible && <td><button type="button" className="ghost-btn" disabled={busy || remaining <= 0} onClick={() => { setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() }); setPreview(null); setError(""); setSuccess(false); }}>{t("orders.refundItem")}</button></td>}
+            {eligible && <td><button type="button" className="ghost-btn" disabled={busy || hasPendingRefund || remaining <= 0} onClick={() => { if (order.acceptReplacements) { setEditor(null); setChoiceIndex(index); } else setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() }); setPreview(null); setError(""); setSuccess(false); }}>{t("orders.refundItem")}</button></td>}
           </tr>;
         })}</tbody>
       </table>
+      {choiceIndex !== null && <div className="modal-backdrop" onClick={() => setChoiceIndex(null)}>
+        <ModalSurface className="modal" role="dialog" aria-modal="true" aria-labelledby="replace-or-refund-title" onClick={event => event.stopPropagation()}>
+          <div className="modal-header"><div id="replace-or-refund-title" className="modal-title">{t("orders.replaceOrRefund")}</div><button type="button" className="ghost-btn" onClick={() => setChoiceIndex(null)}>{t("close")}</button></div>
+          <p>{itemName(order.items[choiceIndex])}</p>
+          <div className="modal-actions">
+            <button type="button" className="ghost-btn" onClick={() => { setEditor({ itemIndex: choiceIndex, quantity: 1, requestId: crypto.randomUUID() }); setChoiceIndex(null); }}>{t("orders.refundItem")}</button>
+            <button type="button" className="primary" onClick={() => { setReplacementIndex(choiceIndex); setChoiceIndex(null); }}>{t("orders.replaceItem")}</button>
+          </div>
+        </ModalSurface>
+      </div>}
+      {replacementIndex !== null && <ReplacementItemModal order={order} itemIndex={replacementIndex} onChange={onChange} onClose={() => setReplacementIndex(null)} formatMoney={formatMoney} />}
+      {!!order.replacements?.length && <div className="order-refund-history">
+        <h4>{t("orders.replacementHistory")}</h4>
+        {order.replacements.map(entry => <div className="order-refund-history-row" key={entry.requestId}>
+          <span>{entry.originalName} ? {entry.quantity} ? {entry.replacementName} ? {entry.replacementQuantity}</span>
+          <span>{t("orders.replacementDifference")}: {formatMoney(entry.difference)}</span>
+          {entry.walletAmount > 0 && <span>{t("orders.walletCredit")}: {rawMoney(entry.walletAmount, entry.currency)}</span>}
+          <time dateTime={entry.at}>{new Date(entry.at).toLocaleString()}</time>
+          {entry.settlementStatus === "PENDING" && <span role="status">{t("orders.replacementPending")}</span>}
+        </div>)}
+      </div>}
       {success && <p className="success" role="status">{t(order.refunds?.some(refund => refund.settlementStatus === "PENDING") ? "orders.refundPending" : "orders.refundSuccess")}</p>}
       {!success && order.refunds?.some(refund => refund.settlementStatus === "PENDING") && <p role="status">{t("orders.refundPending")}</p>}
       {editor && selectedItem && <div className="order-refund-editor">

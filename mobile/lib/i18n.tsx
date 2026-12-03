@@ -6,6 +6,9 @@ import { reloadAppAsync } from "expo";
 import { Lang, LANGUAGE_STORAGE_KEY, prepareLanguageDirection, restoreLanguage } from "./languageRuntime";
 
 const baseStrings = {
+  replacementWalletCredit: "Replacement credits to wallet",
+  replacementBalanceDue: "Outstanding replacement balance (cash)",
+  cashDueOnDelivery: "Cash to collect on delivery",
   acceptReplacements: "Accept replacements if an item is unavailable",
   replacementPriceNotice: "I understand that replacement prices may differ.",
   retryDeliveryPricing: "Retry delivery calculation",
@@ -359,6 +362,9 @@ const baseStrings = {
 };
 
 const arStrings: Record<string, string> = {
+  replacementWalletCredit: "مبالغ الاستبدال المضافة للمحفظة",
+  replacementBalanceDue: "رصيد الاستبدال المستحق نقداً",
+  cashDueOnDelivery: "المبلغ النقدي المطلوب عند التسليم",
   acceptReplacements: "أوافق على البدائل في حال عدم توفر أحد المنتجات",
   replacementPriceNotice: "أدرك أن أسعار البدائل قد تختلف.",
   retryDeliveryPricing: "إعادة حساب رسوم التوصيل",

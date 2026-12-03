@@ -1,3 +1,4 @@
+import OrderReplacementBalance from "../../components/OrderReplacementBalance";
 import StoreClosedNotice from "../../components/StoreClosedNotice";
 import { formatQuantity } from "../../lib/productUnits";
 import OrderCancellation from "../../components/OrderCancellation";
@@ -658,6 +659,7 @@ export default function OrderDetail() {
                 <Text style={styles.totalText}>{t('total')}</Text>
                 <Money style={styles.totalText} amount={order.total || 0} currency={orderCurrency} />
               </View>
+              <OrderReplacementBalance order={order} currency={orderCurrency} />
               <View style={[styles.row, { marginBottom: 0,}]}>
                 <Text style={styles.label}>{t('paymentMethod')}</Text>
                 {order.paymentMethod == 'CASH_ON_DELIVERY' && <View style={styles.valueWithIcon}>

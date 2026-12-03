@@ -18,3 +18,8 @@ test("legacy orders use primary currency without exchanging cash amounts", () =>
 test("decimal totals do not accumulate floating-point noise", () => {
   expect(outstandingDriverCash([{ ...order, total: 0.1 }, { ...order, total: 0.2 }], syp)[0].amount).toBe(0.3);
 });
+
+test("includes only the replacement cash balance on prepaid orders", () => {
+  expect(outstandingDriverCash([{ ...order, paymentMethod: "WALLET", paymentStatus: "CONFIRMED", total: 120, replacementBalanceDue: 20 }], syp)).toEqual([{ amount: 20, currency: syp }]);
+  expect(outstandingDriverCash([{ ...order, replacementBalanceDue: 20 }], syp)).toEqual([{ amount: 100, currency: syp }]);
+});

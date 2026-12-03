@@ -33,6 +33,28 @@ export interface IOrderRefund {
   at: Date;
 }
 
+export interface IOrderReplacement {
+  requestId: string;
+  itemIndex: number;
+  quantity: number;
+  originalName: string;
+  replacementName: string;
+  replacementIndex: number;
+  productId: Types.ObjectId | string;
+  variantId?: Types.ObjectId | string;
+  replacementQuantity: number;
+  originalAmount: number;
+  replacementAmount: number;
+  difference: number;
+  walletAmount: number;
+  currency: Types.ObjectId | string;
+  primaryCurrency: Types.ObjectId | string;
+  balanceDue: number;
+  actor: Types.ObjectId | string;
+  at: Date;
+  settlementStatus: "PENDING" | "COMPLETED";
+}
+
 export interface IOrderStatusEntry {
   status: OrderStatus;
   at: Date;
@@ -65,6 +87,9 @@ export interface IOrder extends Document {
   currency?: Types.ObjectId | string;
   currencyExchangeRate?: number;
   deliveryDiscount?: number;
+  replacementBalanceDue: number;
+  replacementWalletCredit: number;
+  replacements: IOrderReplacement[];
   refundTotal: number;
   refunds: IOrderRefund[];
   addressRef?: Types.ObjectId | string | null;
@@ -152,6 +177,20 @@ const OrderSchema = new Schema<IOrder>(
     walletDebitAmount: { type: Number },
     walletDebitCurrency: { type: Schema.Types.ObjectId, ref: "Currency" },
     walletPrimaryCurrency: { type: Schema.Types.ObjectId, ref: "Currency" },
+    replacementBalanceDue: { type: Number, default: 0, min: 0 },
+    replacementWalletCredit: { type: Number, default: 0, min: 0 },
+    replacements: { type: [new Schema<IOrderReplacement>({
+      requestId: { type: String, required: true },
+      itemIndex: Number, quantity: Number, originalName: String, replacementName: String,
+      replacementIndex: Number, productId: { type: Schema.Types.ObjectId, ref: "Product" },
+      variantId: Schema.Types.ObjectId, replacementQuantity: Number,
+      originalAmount: Number, replacementAmount: Number, difference: Number,
+      walletAmount: Number, currency: { type: Schema.Types.ObjectId, ref: "Currency" },
+      primaryCurrency: { type: Schema.Types.ObjectId, ref: "Currency" },
+      balanceDue: Number, actor: { type: Schema.Types.ObjectId, ref: "User" },
+      at: { type: Date, default: Date.now },
+      settlementStatus: { type: String, enum: ["PENDING", "COMPLETED"], default: "PENDING" },
+    }, { _id: false })], default: [] },
     refundTotal: { type: Number, default: 0 },
     refunds: { type: [new Schema<IOrderRefund>({
       kind: { type: String, enum: ["CUSTOMER_CANCELLATION"] },
@@ -210,6 +249,7 @@ const OrderSchema = new Schema<IOrder>(
 );
 
 OrderSchema.index({ "refunds.settlementStatus": 1 });
+OrderSchema.index({ "replacements.settlementStatus": 1 });
 OrderSchema.index({ branchId: 1, paymentMethod: 1, status: 1, paymentStatus: 1, driverId: 1 });
 OrderSchema.index({ branchId: 1, "cashSettlement.at": -1 });
 

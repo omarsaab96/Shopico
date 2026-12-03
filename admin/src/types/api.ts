@@ -95,7 +95,17 @@ export interface OrderRefund {
   disposition: "WALLET" | "TOTAL_REDUCTION";
   at: string;
 }
+export interface OrderReplacement {
+  requestId: string; itemIndex: number; quantity: number; originalName: string; replacementName: string;
+  replacementIndex: number; productId: string; variantId?: string; replacementQuantity: number;
+  originalAmount: number; replacementAmount: number; difference: number; walletAmount: number;
+  currency: Currency | string; balanceDue: number; at: string; settlementStatus: "PENDING" | "COMPLETED";
+}
+
 export interface Order {
+  replacements?: OrderReplacement[];
+  replacementBalanceDue?: number;
+  replacementWalletCredit?: number;
   acceptReplacements?: boolean;
   isLocked?: boolean;
   lockedAt?: string | null;
