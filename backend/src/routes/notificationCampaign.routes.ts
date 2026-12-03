@@ -2,7 +2,7 @@ import { Product } from "../models/Product";
 import { Category } from "../models/Category";
 import { z } from "zod";
 import { Router } from "express";
-import { authenticate, authorize } from "../middleware/auth";
+import { authenticate, authorize, requirePermissions } from "../middleware/auth";
 import { requireBranchContext } from "../middleware/branch";
 import { catchAsync } from "../utils/catchAsync";
 import { sendSuccess } from "../utils/response";
@@ -10,7 +10,10 @@ import { User } from "../models/User";
 import { NotificationCampaign } from "../models/NotificationCampaign";
 import { audienceSchema, campaignSchema, campaignRecipients, queueCampaign } from "../notifications/campaigns";
 const router = Router();
-router.use(authenticate, authorize("admin"), requireBranchContext);
+router.use(authenticate, authorize("admin", "manager", "staff"), (req, res, next) => {
+  if (req.user?.role === "admin") return next();
+  return requirePermissions("notifications:send")(req, res, next);
+}, requireBranchContext);
 router.get("/", catchAsync(async (req, res) => {
   sendSuccess(res, await NotificationCampaign.find({ branchId: req.branchId }).sort({ createdAt: -1 }).limit(30).lean());
 }));

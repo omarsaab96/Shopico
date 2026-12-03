@@ -227,6 +227,6 @@ function Composer({ branchId }: { branchId: string }) {
 export default function NotificationCampaignsPage() {
   const { user } = useAuth();
   const { selectedBranchId } = useBranch();
-  if (user?.role !== "admin") return <NoAccess />;
+  if (user?.role !== "admin" && !(["manager", "staff"].includes(user?.role || "") && user?.permissions?.includes("notifications:send"))) return <NoAccess />;
   return selectedBranchId ? <Composer key={selectedBranchId} branchId={selectedBranchId} /> : null;
 }

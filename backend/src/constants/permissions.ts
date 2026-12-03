@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   "banners:manage",
   "announcements:view",
   "announcements:manage",
+  "notifications:send",
   "coupons:view",
   "coupons:manage",
   "settings:view",

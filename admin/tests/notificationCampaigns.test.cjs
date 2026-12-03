@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const crypto = require('node:crypto');
-function setup({ confirmed = true, failFirst = false } = {}) {
+function setup({ confirmed = true, failFirst = false, user = { role: 'admin' } } = {}) {
   const hooks = []; let cursor = 0; const calls = []; let attempts = 0;
   const react = {
     useState(initial) { const i = cursor++; if (!(i in hooks)) hooks[i] = typeof initial === 'function' ? initial() : initial; return [hooks[i], value => { hooks[i] = typeof value === 'function' ? value(hooks[i]) : value; }]; },
@@ -25,7 +25,7 @@ function setup({ confirmed = true, failFirst = false } = {}) {
     if (name === 'react/jsx-runtime') return require(name);
     if (name.includes('api/client')) return { __esModule: true, default: api };
     if (name.includes('I18nContext')) return { useI18n: () => ({ t: key => key, lang: 'en' }) };
-    if (name.includes('AuthContext')) return { useAuth: () => ({ user: { role: 'admin' } }) };
+    if (name.includes('AuthContext')) return { useAuth: () => ({ user }) };
     if (name.includes('BranchContext')) return { useBranch: () => ({ selectedBranchId: 'branch' }) };
     if (name.includes('confirmation')) return { confirmAction: async () => confirmed };
     return { __esModule: true, default: () => null };
@@ -43,6 +43,11 @@ function setup({ confirmed = true, failFirst = false } = {}) {
   const submit = () => find(e => e.type === 'form').props.onSubmit({ preventDefault() {} });
   return { calls, find, fill, preview, submit };
 }
+test('managers need the send notification permission to open the composer', () => {
+  assert.equal(setup({ user: { role: 'manager', permissions: [] } }).find(e => e.type === 'form'), undefined);
+  assert.ok(setup({ user: { role: 'manager', permissions: ['notifications:send'] } }).find(e => e.type === 'form'));
+});
+
 test('sending requires an audience preview and explicit confirmation', async () => {
   const ui = setup({ confirmed: false }); ui.fill();
   assert.equal(ui.find(e => e.props.type === 'submit').props.disabled, true);

@@ -39,6 +39,7 @@ export const PERMISSION_GROUPS = [
       { key: "banners:manage", labelKey: "perm.banners.manage" },
       { key: "announcements:view", labelKey: "perm.announcements.view" },
       { key: "announcements:manage", labelKey: "perm.announcements.manage" },
+      { key: "notifications:send", labelKey: "perm.notifications.send" },
       { key: "coupons:view", labelKey: "perm.coupons.view" },
       { key: "coupons:manage", labelKey: "perm.coupons.manage" },
     ],

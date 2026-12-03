@@ -144,12 +144,19 @@ test("audience changes require review and queued audiences do not include later 
   expect(await Notification.countDocuments({ user: later._id })).toBe(0);
 });
 
-test("only admins can preview and send, and history does not expose recipient lists", async () => {
+test("admins and permitted managers can send; history does not expose recipient lists", async () => {
   const admin = await User.create({ name: "Admin", email: "admin-campaign@test.com", role: "admin", branchIds: [branch] });
-  for (const actor of [customer, driver, staff]) {
+  const manager = await User.create({ name: "Manager", email: "manager-campaign@test.com", role: "manager", branchIds: [branch] });
+  for (const actor of [customer, driver, staff, manager]) {
     const denied = await api(actor, "/notification-campaigns/preview", { method: "POST", body: JSON.stringify({ audience: { kind: "ALL" } }) });
     expect(denied.status).toBe(403);
+    expect((await api(actor, "/notification-campaigns")).status).toBe(403);
+    expect((await api(actor, "/notification-campaigns", { method: "POST", body: JSON.stringify(payload()) })).status).toBe(403);
   }
+  await User.updateOne({ _id: manager._id }, { $addToSet: { permissions: "notifications:send" } });
+  expect((await api(manager, "/notification-campaigns/preview", { method: "POST", body: JSON.stringify({ audience: { kind: "ALL" } }) })).status).toBe(200);
+  expect((await api(manager, "/notification-campaigns", { method: "POST", body: JSON.stringify(payload()) })).status).toBe(202);
+  await NotificationCampaign.deleteMany({});
   const preview = await api(admin, "/notification-campaigns/preview", { method: "POST", body: JSON.stringify({ audience: { kind: "ALL" } }) });
   expect((await preview.json() as any).data.count).toBe(1);
   const value = payload();
