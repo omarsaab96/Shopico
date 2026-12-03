@@ -23,7 +23,7 @@ async function deliver(event: any, user: any, title: Message, body: Message, dat
   } }, { upsert: true });
   const notification = await Notification.findOne(filter).orFail();
   const preferences = await NotificationPreferences.findOne({ user: user._id });
-  if (preferences?.pushEnabled === false || (event.type === "ANNOUNCEMENT" && preferences?.promotionsEnabled === false)) return;
+  if (preferences?.pushEnabled === false || (["ANNOUNCEMENT", "CAMPAIGN"].includes(event.type) && preferences?.promotionsEnabled === false)) return;
   const devices = await NotificationDevice.find({ user: user._id });
   for (const device of devices) {
     await NotificationPush.updateOne({ notification: notification._id, token: device.token }, { $setOnInsert: {
@@ -93,4 +93,8 @@ export async function dispatchEvent(event: any) {
     const staff = User.find({ role: { $in: staffRoles }, branchIds: event.branchId, permissions: permission }).cursor();
     for await (const user of staff) if (!ids.has(String(user._id))) await deliver(event, user, title, body, data, permission);
   }
+}
+
+export async function deliverCampaignNotification(campaign: any, user: any) {
+  await deliver({ key: `campaign:${campaign._id}`, type: "CAMPAIGN", branchId: campaign.branchId }, user, campaign.title, campaign.body, { screen: "notifications", campaignId: String(campaign._id), branchId: String(campaign.branchId), action: campaign.action || { kind: "PAGE", page: "notifications" } });
 }

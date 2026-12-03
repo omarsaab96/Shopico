@@ -15,6 +15,7 @@ const OrdersPage = lazy(() => import("./pages/Orders"));
 const OrderDetailsPage = lazy(() => import("./pages/OrderDetails"));
 const UsersPage = lazy(() => import("./pages/Users"));
 const WalletPage = lazy(() => import("./pages/Wallet"));
+const NotificationCampaignsPage = lazy(() => import("./pages/NotificationCampaigns"));
 const AnnouncementsPage = lazy(() => import("./pages/Announcements"));
 const BannersPage = lazy(() => import("./pages/Banners"));
 const CouponsPage = lazy(() => import("./pages/Coupons"));
@@ -134,6 +135,7 @@ const App = () => {
               path="banners"
               element={<RequirePermission anyOf={["banners:view"]}><BranchScoped><BannersPage /></BranchScoped></RequirePermission>}
             />
+            <Route path="notification-campaigns" element={<BranchScoped><NotificationCampaignsPage /></BranchScoped>} />
             <Route
               path="announcements"
               element={

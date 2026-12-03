@@ -1,13 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, DeviceEventEmitter } from "react-native";
 import { useRouter } from "expo-router";
-import api from "./api";
+import api, { getBranchId, setBranchId } from "./api";
+import { notificationDestination, notificationTargetBranch, type NotificationTapAction } from "./notificationDestination";
 import { useAuth } from "./auth";
 import { useI18n } from "./i18n";
 import { listenPush, registerPush, updateBadge } from "./push";
 import type { DevicePushToken } from "expo-notifications";
 
-export interface NotificationItem { _id: string; type: string; title: { en: string; ar: string }; body: { en: string; ar: string }; createdAt: string; readAt: string | null; data: { orderId?: string; screen?: string } }
+export interface NotificationItem { _id: string; type: string; title: { en: string; ar: string }; body: { en: string; ar: string }; createdAt: string; readAt: string | null; data: { orderId?: string; screen?: string; action?: NotificationTapAction; branchId?: string } }
 interface Value {
   items: NotificationItem[]; unreadCount: number; loading: boolean; error: string;
   pushEnabled: boolean; promotionsEnabled: boolean; pushStatus: string;
@@ -45,12 +46,18 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       void updateBadge(res.data.data.unreadCount).catch(() => {});
     } catch { if (currentUser.current === id) setError(errorText); }
   }, [user?._id, errorText]);
-  const navigateData = useCallback((data: NotificationItem["data"]) => {
-    if (data?.orderId && /^[a-f\d]{24}$/i.test(data.orderId)) router.push((user?.role === "driver" ? `/driver-orders/${data.orderId}` : `/orders/${data.orderId}`) as any);
-    else if (data?.screen === "wallet") router.push("/wallet");
-    else if (data?.screen === "points") router.push("/points");
-    else if (data?.screen === "membership") router.push("/membership");
-    else router.push("/home");
+  const navigateData = useCallback(async (data: NotificationItem["data"]) => {
+    const destination = notificationDestination(data, user?.role);
+    const branchId = notificationTargetBranch(data);
+    if (branchId && branchId !== await getBranchId()) {
+      const branches = (await api.get("/branches/public")).data.data || [];
+      if (!branches.some((branch: { _id: string }) => branch._id === branchId)) {
+        router.push("/notifications"); return;
+      }
+      await setBranchId(branchId);
+      DeviceEventEmitter.emit("shopico:branch-changed");
+    }
+    router.push(destination as any);
   }, [user?.role, router]);
   const enablePush = useCallback(async () => { setPushStatus(await registerPush(lang, true)); }, [lang]);
   useEffect(() => {
@@ -73,7 +80,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const stopPush = listenPush(emitUpdate, data => {
       // Fetch the authorized inbox item before navigating a push payload.
       if (!data?.notificationId || !/^[a-f\d]{24}$/i.test(String(data.notificationId))) return;
-      void api.put(`/notifications/${data.notificationId}/read`).then(res => { if (active) { navigateData(res.data.data.data); emitUpdate(); } }).catch(() => {});
+      void api.put(`/notifications/${data.notificationId}/read`).then(async res => { if (active) { await navigateData(res.data.data.data); emitUpdate(); } }).catch(() => {});
     }, token => { void register(false, token); });
     const appState = AppState.addEventListener("change", state => { if (state === "active") { emitUpdate(); void register(); } });
     const renewed = DeviceEventEmitter.addListener("shopico:session-renewed", () => { void register(); });
@@ -92,7 +99,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     catch { setError(errorText); } finally { setLoading(false); }
   };
   const open = async (item: NotificationItem) => {
-    await api.put(`/notifications/${item._id}/read`); await refresh(); navigateData(item.data);
+    const response = await api.put(`/notifications/${item._id}/read`); await refresh(); await navigateData(response.data.data.data);
   };
   const readAll = async () => { await api.put("/notifications/read-all"); await refresh(); };
   return <Context.Provider value={{ items, unreadCount, loading, error, pushEnabled, promotionsEnabled, pushStatus, refresh, loadMore, hasMore: !!cursor, open, readAll, setPreference, enablePush }}>{children}</Context.Provider>;

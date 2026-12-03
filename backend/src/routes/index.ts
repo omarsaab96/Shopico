@@ -1,3 +1,4 @@
+import notificationCampaignRoutes from "./notificationCampaign.routes";
 import cashSettlementRoutes from "./cashSettlement.routes";
 import notificationRoutes from "./notification.routes";
 import { Router } from "express";
@@ -26,6 +27,7 @@ router.use("/banners", bannerRoutes);
 router.get("/health", (_req, res) => res.json({ success: true, message: "OK" }));
 router.use("/auth", authRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/notification-campaigns", notificationCampaignRoutes);
 router.use("/categories", categoryRoutes);
 router.use("/products", productRoutes);
 router.use("/cart", cartRoutes);

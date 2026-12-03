@@ -1,3 +1,4 @@
+import { drainNotificationCampaigns } from "./campaigns";
 import mongoose from "mongoose";
 import { Order } from "../models/Order";
 import { User } from "../models/User";
@@ -49,6 +50,7 @@ export async function drainNotificationOutboxes() {
     await dispatchEvent({ key: `announcement:${announcement._id}`, type: "ANNOUNCEMENT", branchId: String(announcement.branchId), title: announcement.title, description: announcement.description });
     await Announcement.updateOne({ _id: announcement._id }, { $set: { notificationSent: true } });
   }
+  await drainNotificationCampaigns();
 }
 
 async function expoRequest(path: string, payload: any) {
@@ -71,7 +73,7 @@ export async function deliverNotificationPushes() {
     try {
       const [user, device, preferences] = await Promise.all([User.findById(job.user), NotificationDevice.findOne({ token: job.token, user: job.user }), NotificationPreferences.findOne({ user: job.user })]);
       const notification = user ? await Notification.findOne({ _id: job.notification, ...notificationAccess(user) }) : null;
-      if (!notification || !device || (device.sessionExpiresAt && device.sessionExpiresAt <= now) || preferences?.pushEnabled === false || (notification.type === "ANNOUNCEMENT" && preferences?.promotionsEnabled === false)) {
+      if (!notification || !device || (device.sessionExpiresAt && device.sessionExpiresAt <= now) || preferences?.pushEnabled === false || (["ANNOUNCEMENT", "CAMPAIGN"].includes(notification.type) && preferences?.promotionsEnabled === false)) {
         job.status = "DONE";
       } else {
         let result: any;

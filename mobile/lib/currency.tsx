@@ -1,3 +1,4 @@
+import { DeviceEventEmitter } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -91,7 +92,9 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    refreshCurrencies();
+    void refreshCurrencies();
+    const changed = DeviceEventEmitter.addListener("shopico:branch-changed", () => { void refreshCurrencies(); });
+    return () => changed.remove();
   }, [refreshCurrencies]);
 
   const setSelectedCurrencyId = (currencyId: string) => {

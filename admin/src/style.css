@@ -4527,3 +4527,11 @@ input[type="range"]::-moz-range-thumb {
 .delivery-pricing-try { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
 .delivery-pricing-try label { margin: 0; max-width: 180px; }
 .delivery-pricing-try output { padding-bottom: 10px; font-weight: 600; }
+
+.campaign-fields { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.campaign-languages { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.campaign-languages > div { min-width: 0; }
+.campaign-languages textarea { font: inherit; color: var(--text-primary); background: var(--gray-300); border: 0; border-radius: 10px; padding: 10px 12px; resize: vertical; }
+.campaign-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.campaign-history { overflow-x: auto; }
+@media (max-width: 650px) { .campaign-languages { grid-template-columns: 1fr; } }

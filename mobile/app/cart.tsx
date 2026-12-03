@@ -1076,7 +1076,7 @@ export default function CartScreen() {
               )}
             </View>
 
-            {!hasFreeDeliveryCoupon && <DeliveryPricingDetails pricing={deliveryEstimate?.deliveryPricing} currency={selectedCurrency} />}
+            {/* {!hasFreeDeliveryCoupon && <DeliveryPricingDetails pricing={deliveryEstimate?.deliveryPricing} currency={selectedCurrency} />} */}
 
             {checkoutError ? <Text style={styles.errorText}>{checkoutError}</Text> : null}
             {belowMinimumOrder ? <Text style={styles.errorText}>{t("minimumOrderAddMore")}</Text> : null}

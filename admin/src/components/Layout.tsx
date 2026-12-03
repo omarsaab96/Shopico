@@ -21,6 +21,7 @@ const navItems = [
   },
   { to: "/wallet", key: "wallet", label: "Wallet Top-ups", permissions: ["wallet:topups:view"] },
   { to: "/banners", key: "banners", label: "Banners", permissions: ["banners:view"] },
+  { to: "/notification-campaigns", key: "notificationCampaigns", label: "Notifications", permissions: [] },
   { to: "/announcements", key: "announcements", label: "Announcements", permissions: ["announcements:view"] },
   { to: "/coupons", key: "coupons", label: "Coupons", permissions: ["coupons:view"] },
   { to: "/branches", key: "branches", label: "Branches", permissions: ["branches:view"] },
@@ -59,7 +60,7 @@ const Layout = () => {
         </div>
         <nav>
           {navItems
-            .filter((item) => canAny(...item.permissions))
+            .filter((item) => item.key === "notificationCampaigns" ? user?.role === "admin" : canAny(...item.permissions))
             .map((item) => (
               <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
                 {t(`nav.${item.key}`) || item.label}
