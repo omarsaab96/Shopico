@@ -96,6 +96,7 @@ export interface OrderRefund {
   at: string;
 }
 export interface Order {
+  acceptReplacements?: boolean;
   isLocked?: boolean;
   lockedAt?: string | null;
   lockedBy?: string | null;

@@ -83,6 +83,7 @@ export interface IOrder extends Document {
   lat?: number;
   lng?: number;
   notes?: string;
+  acceptReplacements?: boolean;
   subtotal: number;
   deliveryFee: number;
   deliveryPricing?: DeliveryPricingBreakdown | null;
@@ -192,6 +193,7 @@ const OrderSchema = new Schema<IOrder>(
     lat: { type: Number },
     lng: { type: Number },
     notes: { type: String },
+    acceptReplacements: { type: Boolean },
     subtotal: { type: Number, required: true },
     deliveryFee: { type: Number, required: true },
     deliveryPricing: { type: Schema.Types.Mixed, default: null },

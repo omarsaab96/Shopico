@@ -47,6 +47,8 @@ type Product = {
   isPromoted?: boolean;
   images?: { url: string }[];
   variants?: { _id: string }[];
+  useMarketValue:boolean;
+  marketValue:number;
 };
 
 export default function CategoryDetail() {
@@ -291,7 +293,7 @@ export default function CategoryDetail() {
             {item.isPromoted && item.promoPrice !== undefined && item.price > 0 ? (
               <View style={styles.promoRow}>
                 <Text style={styles.promoBadge}>
-                  {Math.round((1 - item.promoPrice / item.price) * 100)}% {t("off") ?? "off"}
+                  {item.useMarketValue ? Math.round((1 - item.promoPrice / item.marketValue) * 100) : Math.round((1 - item.promoPrice / item.price) * 100)}% {t("off") ?? "off"}
                 </Text>
               </View>
             ) : null}
@@ -343,7 +345,7 @@ export default function CategoryDetail() {
                 </Text>
                 {item.isPromoted && item.promoPrice !== undefined &&
                   <Text style={styles.productOldPrice} numberOfLines={1}>
-                    {formatMoney(item.price * quantityStep(item), selectedCurrency)}
+                    {item.useMarketValue ? formatMoney(item.marketValue * quantityStep(item), selectedCurrency) : formatMoney(item.price * quantityStep(item), selectedCurrency)}
                   </Text>}
               </View>
 

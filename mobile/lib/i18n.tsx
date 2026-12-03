@@ -6,6 +6,8 @@ import { reloadAppAsync } from "expo";
 import { Lang, LANGUAGE_STORAGE_KEY, prepareLanguageDirection, restoreLanguage } from "./languageRuntime";
 
 const baseStrings = {
+  acceptReplacements: "Accept replacements if an item is unavailable",
+  replacementPriceNotice: "I understand that replacement prices may differ.",
   retryDeliveryPricing: "Retry delivery calculation",
   deliveryEstimateFailed: "Could not calculate delivery. Please try again before placing your order.",
   deliveryFeeUpdatedReviewTotal: "Delivery pricing changed. Review the updated total before placing your order.",
@@ -357,6 +359,8 @@ const baseStrings = {
 };
 
 const arStrings: Record<string, string> = {
+  acceptReplacements: "أوافق على البدائل في حال عدم توفر أحد المنتجات",
+  replacementPriceNotice: "أدرك أن أسعار البدائل قد تختلف.",
   retryDeliveryPricing: "إعادة حساب رسوم التوصيل",
   deliveryEstimateFailed: "تعذر حساب رسوم التوصيل. يرجى المحاولة مجدداً قبل تأكيد الطلب.",
   deliveryFeeUpdatedReviewTotal: "تغيّرت رسوم التوصيل. راجع الإجمالي المحدّث قبل تأكيد الطلب.",

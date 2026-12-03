@@ -448,6 +448,7 @@ export const createOrder = async (
     paymentMethod: PaymentMethod;
     notes?: string;
     useReward?: boolean;
+    acceptReplacements?: boolean;
     couponCode?: string;
     couponCodes?: string[];
     currencyId?: string;
@@ -563,6 +564,7 @@ const createOrderWithLock = async (
       lat,
       lng,
       notes: payload.notes,
+      acceptReplacements: payload.acceptReplacements,
       subtotal,
       deliveryFee,
       deliveryPricing: getRangeDeliveryPricing(distanceKm, settings.deliveryRanges),

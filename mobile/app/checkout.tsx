@@ -1,3 +1,4 @@
+import ReplacementPreference from "../components/ReplacementPreference";
 import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
 import type { DeliveryPricing } from "../lib/deliveryPricing";
 import StoreClosedNotice, { type OpeningStatus } from "../components/StoreClosedNotice";
@@ -37,6 +38,7 @@ export default function Checkout() {
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryAttempt, setDeliveryAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [acceptReplacements, setAcceptReplacements] = useState(true);
   const [orderError, setOrderError] = useState("");
   const [deliveryEstimate, setDeliveryEstimate] = useState<{ distanceKm: number; deliveryFee: number; deliveryPricing?: DeliveryPricing | null; openingStatus?: OpeningStatus } | null>(null);
   const { palette } = useTheme();
@@ -244,6 +246,7 @@ export default function Checkout() {
         addressId: selected._id,
         expectedDeliveryFee: latest.deliveryFee,
         paymentMethod,
+        acceptReplacements,
         couponCode: couponDiscount > 0 || couponFreeDelivery ? couponCode.trim() : undefined,
         items: items.map(toCheckoutItem),
       });
@@ -353,6 +356,7 @@ export default function Checkout() {
           </Text>
         ) : null}
       </View>
+      <ReplacementPreference value={acceptReplacements} onValueChange={setAcceptReplacements} disabled={submitting} />
       <View style={styles.card}>
         <Text style={styles.muted}>
           {t("distance")}: {distanceKm.toLocaleString()} {t("km")}

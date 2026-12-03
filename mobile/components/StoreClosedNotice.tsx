@@ -34,7 +34,7 @@ export default function StoreClosedNotice({ status }: { status?: OpeningStatus |
 }
 
 const styles = StyleSheet.create({
-  banner: { borderTopLeftRadius: 12, borderTopRightRadius: 12, padding: 5, marginHorizontal: 10, borderWidth: 1, borderBottomWidth: 0 },
+  banner: { borderWidth:1,borderTopLeftRadius: 12, borderTopRightRadius: 12, padding: 5, marginHorizontal: 10, borderWidth: 1, borderBottomWidth: 0 },
   top: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   icon: { paddingTop: 1 },
   content: { flex: 1, gap: 0,paddingTop:2 },

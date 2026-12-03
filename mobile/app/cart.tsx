@@ -1,3 +1,4 @@
+import ReplacementPreference from "../components/ReplacementPreference";
 import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
 import type { DeliveryPricing } from "../lib/deliveryPricing";
 import StoreClosedNotice, { type OpeningStatus } from "../components/StoreClosedNotice";
@@ -174,6 +175,7 @@ export default function CartScreen() {
   const [showPaymentOptions, setShowPaymentOptions] = useState(false);
   const [showCouponOptions, setShowCouponOptions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [acceptReplacements, setAcceptReplacements] = useState(true);
   const submissionInFlight = useRef(false);
   const [shamCashPayment, setShamCashPayment] = useState<{ amount: number; currency?: Currency; payloadKey: string } | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -937,6 +939,7 @@ export default function CartScreen() {
         expectedDeliveryFee: deliveryFee,
         paymentMethod,
         currencyId: selectedCurrency?._id,
+        acceptReplacements,
         couponCodes: selectedCoupons.length ? selectedCoupons.map((c) => c.code) : undefined,
         items: items.filter((i) => !i.unavailable).map(toCheckoutItem),
       };
@@ -1235,7 +1238,7 @@ export default function CartScreen() {
           <Text style={styles.sheetText}>{t("confirmRemoveCopy") ?? "Are you sure you want to remove this item from your cart?"}</Text>
           <TouchableOpacity style={styles.checkRow} onPress={toggleSkip}>
             <View style={[styles.checkbox, skipConfirm && styles.checkboxChecked]}>
-              {skipConfirm ? <Text weight="bold" style={styles.checkboxMark}>X</Text> : null}
+              {skipConfirm ? <Text weight="bold" style={styles.checkboxMark}>✓</Text> : null}
             </View>
             <Text weight="bold" style={styles.checkLabel}>{t("dontAskAgain") ?? "Don't ask again"}</Text>
           </TouchableOpacity>
@@ -1354,7 +1357,6 @@ export default function CartScreen() {
                       />)}
                   </Animated.View>
                   <Text weight="bold" style={styles.successTitle}>{successOrder?.cancelledByCustomer ? (isRTL ? "\u062a\u0645 \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0637\u0644\u0628" : "Order cancelled") : (t("orderPlaced") ?? "Order placed!")}</Text>
-                  {!successOrder?.cancelledByCustomer && <StoreClosedNotice status={successOrder?.openingStatus} />}
                   {!successOrder?.cancelledByCustomer && successOrder?.openingStatus?.isOpen !== false && <Text style={styles.successText}>{t("orderPlacedCopy") ?? "Your order is confirmed and on its way."}</Text>}
                   {successOrder && <View style={{ width: "100%" }}>
                     <OrderCancellation cartpage ordersPage={false} order={successOrder} onUpdate={setSuccessOrder} />
@@ -1783,6 +1785,14 @@ export default function CartScreen() {
                       )}
                     </View>
                   </Animated.View>
+
+                  <Animated.View style={{
+                    paddingHorizontal: 16,
+                    opacity: paymentAnim,
+                    marginTop: 12
+                  }}>
+                    <ReplacementPreference value={acceptReplacements} onValueChange={setAcceptReplacements} disabled={submitting} />
+                  </Animated.View>
                 </Animated.View>
               )}
             </Animated.View>
@@ -2054,7 +2064,7 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean) =>
     // Keep native scroll coordinates consistent, then mirror the track and restore each card.
     couponScroll: { direction: "ltr", transform: [{ scaleX: isRTL ? -1 : 1 }] },
     couponSlider: { direction: "ltr", flexDirection: "row", gap: COUPON_CARD_GAP, paddingHorizontal: 8 },
-    couponSlide: { direction: isRTL ? "rtl" : "ltr", transform: [{ scaleX: isRTL ? -1 : 1 }], position:'relative' },
+    couponSlide: { direction: isRTL ? "rtl" : "ltr", transform: [{ scaleX: isRTL ? -1 : 1 }], position: 'relative' },
     couponInput: {
       // width: 90,
       // height: 30,
@@ -2205,8 +2215,8 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean) =>
       // borderWidth: 1,
       width: '100%',
       height: '100%',
-      backgroundColor:'#fff',
-      opacity:0.4
+      backgroundColor: '#fff',
+      opacity: 0.4
     },
 
     percent: {

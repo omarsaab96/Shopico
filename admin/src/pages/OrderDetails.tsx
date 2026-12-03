@@ -575,6 +575,10 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
               </div>
             </div>
             <div className="detailsRow">
+              <div className="detailsLabel">{t("orders.acceptReplacements")}</div>
+              <div className="detailsValue">{typeof order.acceptReplacements === "boolean" ? (order.acceptReplacements ? t("yes") : t("no")) : t("orders.replacementsUnspecified")}</div>
+            </div>
+            <div className="detailsRow">
               <div className="detailsLabel">{t("orders.distance")}</div>
               <div className="detailsValue">{typeof order.deliveryDistanceKm === "number" ? order.deliveryDistanceKm.toFixed(2) : "-"} {t("orders.km")}</div>
             </div>

@@ -70,10 +70,10 @@ export default function ProductDetail() {
   const categories = (product?.categories || []).filter((category: any) => category?._id && category?.name);
   const variants = (product?.variants || []).filter((v: any) => v.isPublic !== false);
   const variant = variants.find((v: any) => v._id === selectedVariantId);
-  const originalPrice = Number(variant?.price ?? product?.price ?? 0);
+  const originalPrice = (variant?.isPromoted ?? product?.isPromoted) && product?.useMarketValue && product?.marketValue ? Number(product?.marketValue ?? 0) : Number(variant?.price ?? product?.price ?? 0);
   const promoPrice = variant?.promoPrice ?? product?.promoPrice;
   const price = Number((variant?.isPromoted ?? product?.isPromoted) && promoPrice !== undefined ? promoPrice : originalPrice);
-  const discounted = price < originalPrice;
+  const discounted = price < (variant?.isPromoted ?? product?.isPromoted) && product?.useMarketValue ? product?.marketValue : originalPrice;
   const images = productGallery(product);
   const imageUrl = images[imageIndex]?.url;
   const existing = items.find(item => item.productId === product?._id && (item.variantId || "") === selectedVariantId && (item.unit || "piece") === (product?.unit || "piece") && !item.unavailable);
@@ -152,7 +152,7 @@ export default function ProductDetail() {
                     accessibilityState={{ selected, disabled }}
                     onPress={() => selectVariant(option)}
                     style={[styles.thumbnail, selected && styles.thumbnailSelected]}>
-                    <Image source={{ uri: option.images[0].url }} style={[styles.thumbnailImage,disabled && styles.thumbnailDisabled]} resizeMode="contain" />
+                    <Image source={{ uri: option.images[0].url }} style={[styles.thumbnailImage, disabled && styles.thumbnailDisabled]} resizeMode="contain" />
                   </TouchableOpacity>
                 )
               })}
@@ -213,9 +213,9 @@ export default function ProductDetail() {
             <Text style={styles.sectionTitle}>
               {tr("About this product", "عن المنتج")}
             </Text>
-            {/* <Text style={styles.description}>
+            <Text style={styles.description}>
               {product.description}
-            </Text> */}
+            </Text>
           </View>
         }
 
@@ -338,8 +338,8 @@ const createStyles = (p: any, rtl: boolean) => StyleSheet.create({
   thumbnails: { gap: 10, flexDirection: "row", paddingHorizontal: 2 },
   thumbnail: { width: 58, height: 58, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, padding: 5 },
   thumbnailSelected: { borderColor: p.accent, borderWidth: 2 }, thumbnailImage: { width: "100%", height: "100%" },
-  thumbnailDisabled:{
-    opacity:0.1
+  thumbnailDisabled: {
+    opacity: 0.1
   },
   summary: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 60 },
   availability: { flexDirection: "row", alignItems: "center", gap: 6 }, statusDot: { width: 6, height: 6, borderRadius: 3 }, availabilityText: { fontSize: 11, fontWeight: "700" },

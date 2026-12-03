@@ -69,6 +69,8 @@ type Product = {
   isPromoted?: boolean;
   images: { url: string }[];
   variants?: { _id: string }[];
+  marketValue: number;
+  useMarketValue: boolean;
 };
 type SortOption = "relevance" | "priceAsc" | "priceDesc";
 type SkeletonProduct = { _id: string; __skeleton: true };
@@ -1476,7 +1478,7 @@ export default function Home() {
                             >
                               {item.isPromoted && item.promoPrice !== undefined && item.price > 0 ? (
                                 <Text style={styles.promoBadge}>
-                                  {Math.round((1 - item.promoPrice / item.price) * 100)}% {t("off") ?? "off"}
+                                  {Math.round((1 - item.promoPrice / (item.useMarketValue ? item.marketValue : item.price)) * 100)}% {t("off") ?? "off"}
                                 </Text>
                               ) : null}
 
@@ -1568,10 +1570,16 @@ export default function Home() {
                               </View>
 
                               <View style={styles.priceRow}>
-                                <Money style={[styles.productPrice, item.isPromoted && { color: palette.accent }]} amount={(item.isPromoted && item.promoPrice !== undefined ? item.promoPrice : item.price) * quantityStep(item)} currency={selectedCurrency} />
+                                <Money style={[
+                                  styles.productPrice,
+                                  item.isPromoted && { color: palette.accent }
+                                ]}
+                                  amount={(item.isPromoted && item.promoPrice !== undefined ? item.promoPrice : item.price) * quantityStep(item)}
+                                  currency={selectedCurrency}
+                                />
 
                                 {item.isPromoted && item.promoPrice !== undefined &&
-                                  <Money style={styles.productOldPrice} amount={item.price * quantityStep(item)} currency={selectedCurrency} />
+                                  <Money style={styles.productOldPrice} amount={item.useMarketValue ? item.marketValue * quantityStep(item) : item.price * quantityStep(item)} currency={selectedCurrency} />
                                 }
                               </View>
 
