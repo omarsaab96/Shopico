@@ -20,6 +20,7 @@ function setup({ confirmed = true, failFirst = false } = {}) {
     },
   };
   const sandbox = { exports: {}, crypto, require(name) {
+    if (name.includes('campaignHistoryPolling')) return { pollCampaignHistory: () => () => {} };
     if (name === 'react') return react;
     if (name === 'react/jsx-runtime') return require(name);
     if (name.includes('api/client')) return { __esModule: true, default: api };

@@ -4,6 +4,7 @@ type Language = "en" | "ar";
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
+    "campaign.refreshHistory": "Refresh",
     "campaign.audience.USERS": "Selected customers",
     "campaign.audience.LEVELS": "Membership levels",
     "campaign.searchLevels": "Search membership levels",
@@ -582,6 +583,7 @@ const translations: Record<Language, Record<string, string>> = {
   },
 
   ar: {
+    "campaign.refreshHistory": "تحديث",
     "campaign.audience.USERS": "عملاء محددون",
     "campaign.audience.LEVELS": "مستويات العضوية",
     "campaign.searchLevels": "البحث في مستويات العضوية",
