@@ -26,6 +26,7 @@ export const productSchema = z.object({
   barcode: z.string().min(1).optional(),
   price: z.number().nonnegative(),
   marketValue: z.number().nonnegative().optional(),
+  useMarketValue: z.boolean().optional(),
   promoPrice: z.number().nonnegative().optional(),
   isPromoted: z.boolean().optional(),
   categories: z.array(z.string().min(1)).optional().default([]),

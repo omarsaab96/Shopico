@@ -182,6 +182,7 @@ export const createProduct = catchAsync(async (req, res) => {
     barcode: payload.barcode,
     price: payload.price,
     marketValue: payload.marketValue,
+    useMarketValue: payload.useMarketValue ?? false,
     promoPrice: payload.promoPrice,
     isPromoted: payload.isPromoted ?? false,
     categories: payload.categories,

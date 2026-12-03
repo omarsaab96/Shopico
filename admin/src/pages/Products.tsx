@@ -77,6 +77,7 @@ const ProductsPage = () => {
   const [promoteProduct, setPromoteProduct] = useState<Product | null>(null);
   const [promotePrice, setPromotePrice] = useState("");
   const [promoteMarketValue, setPromoteMarketValue] = useState("");
+  const [useMarketValue, setUseMarketValue] = useState(false);
   const [promoteActive, setPromoteActive] = useState(true);
   const [promoteSaving, setPromoteSaving] = useState(false);
   const [promoteError, setPromoteError] = useState("");
@@ -867,6 +868,7 @@ const ProductsPage = () => {
     setPromoteProduct(product);
     setPromotePrice(String(product.promoPrice ?? product.price));
     setPromoteMarketValue(String(product.marketValue ?? product.price));
+    setUseMarketValue(Boolean(product.useMarketValue));
     setPromoteActive(Boolean(product.isPromoted));
     setPromoteError("");
     setShowPromoteModal(true);
@@ -878,6 +880,7 @@ const ProductsPage = () => {
     setPromoteProduct(null);
     setPromotePrice("");
     setPromoteMarketValue("");
+    setUseMarketValue(false);
     setPromoteActive(true);
     setPromoteError("");
   };
@@ -887,8 +890,9 @@ const ProductsPage = () => {
   const promoteOldPrice = promoteProduct?.price ?? 0;
   const hasPromoteValue =
     Boolean(promoteProduct) && promotePrice.trim().length > 0 && !Number.isNaN(promoteValue) && promoteValue > 0;
-  const promoteDelta = hasPromoteValue && promoteOldPrice > 0
-    ? ((promoteOldPrice - promoteValue) / promoteOldPrice) * 100
+  const promoteReferencePrice = useMarketValue ? marketValue : promoteOldPrice;
+  const promoteDelta = hasPromoteValue && Number.isFinite(promoteReferencePrice) && promoteReferencePrice > 0
+    ? ((promoteReferencePrice - promoteValue) / promoteReferencePrice) * 100
     : null;
 
   const savePromote = async () => {
@@ -907,6 +911,7 @@ const ProductsPage = () => {
         description: promoteProduct.description,
         price: promoteProduct.price,
         marketValue,
+        useMarketValue,
         isAvailable: promoteProduct.isAvailable,
         images: promoteProduct.images || [],
         variants: promoteProduct.variants || [],
@@ -1594,12 +1599,22 @@ const ProductsPage = () => {
                   {t("oldPrice") || "Old price"}
                   <input value={promoteOldPrice.toLocaleString()} readOnly />
                 </label>
+                <div className="checkboxContainer">
+                  <input
+                    id="useMarketValue"
+                    type="checkbox"
+                    checked={useMarketValue}
+                    onChange={(e) => setUseMarketValue(e.target.checked)}
+                  />
+                  <label htmlFor="useMarketValue" className="promoteLabel">{t("useMarketValue")}</label>
+                </div>
                 <label>
                   {t("marketValue")}
                   <input
                     type="number"
                     value={promoteMarketValue}
                     onChange={(e) => setPromoteMarketValue(e.target.value)}
+                    disabled={!useMarketValue}
                     min="0"
                     step="any"
                   />
