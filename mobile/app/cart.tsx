@@ -286,7 +286,7 @@ export default function CartScreen() {
 
   useEffect(() => {
     if (!checkoutSuccess) {
-      footerPaddingAnim.setValue(footerHeight + 24);
+      footerPaddingAnim.setValue(footerHeight + 14);
     }
   }, [checkoutSuccess, footerHeight, footerPaddingAnim]);
 
@@ -418,7 +418,7 @@ export default function CartScreen() {
       setHideFooter(false);
 
       successContentAnim.setValue(0);
-      footerPaddingAnim.setValue(footerHeight + 24);
+      footerPaddingAnim.setValue(footerHeight + 14);
       Animated.sequence([
         Animated.parallel([
           Animated.timing(contentAnim, {
@@ -482,7 +482,7 @@ export default function CartScreen() {
       paymentAnim.setValue(1);
       successAnim.setValue(0);
       successContentAnim.setValue(0);
-      footerPaddingAnim.setValue(footerHeight + 24);
+      footerPaddingAnim.setValue(footerHeight + 14);
     }
   }, [checkoutSuccess, contentAnim, footerAnim, addressAnim, paymentAnim, successAnim, successContentAnim]);
 
@@ -592,7 +592,7 @@ export default function CartScreen() {
     paymentAnim.setValue(1);
     successAnim.setValue(0);
     successContentAnim.setValue(0);
-    footerPaddingAnim.setValue(footerHeight + 24);
+    footerPaddingAnim.setValue(footerHeight + 14);
     AsyncStorage.setItem("last-payment-method", "WALLET").catch(() => { });
     loadSettings();
     loadBranch();
@@ -1008,7 +1008,7 @@ export default function CartScreen() {
     paymentAnim.setValue(1);
     successAnim.setValue(0);
     successContentAnim.setValue(0);
-    footerPaddingAnim.setValue(footerHeight + 24);
+    footerPaddingAnim.setValue(footerHeight + 14);
   };
 
   const customFooter = (props: any) => {
@@ -1320,6 +1320,7 @@ export default function CartScreen() {
                   onCancel={() => { if (!submissionInFlight.current) { setShamCashPayment(null); setCheckoutError(null); } }}
                   onPaid={() => void placeOrder(true)} />
               )}
+
               {showSuccessContent && (
                 <Animated.View
                   style={[
@@ -1399,7 +1400,7 @@ export default function CartScreen() {
 
                   <Animated.View
                     style={{
-                      marginBottom: 20,
+                      marginBottom: 14,
                       paddingHorizontal: 16,
                       opacity: addressAnim,
                       // transform: [
