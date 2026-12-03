@@ -34,6 +34,7 @@ export interface IOrderRefund {
 }
 
 export interface IOrderReplacement {
+  notificationSent?: boolean;
   requestId: string;
   itemIndex: number;
   quantity: number;
@@ -190,6 +191,7 @@ const OrderSchema = new Schema<IOrder>(
       balanceDue: Number, actor: { type: Schema.Types.ObjectId, ref: "User" },
       at: { type: Date, default: Date.now },
       settlementStatus: { type: String, enum: ["PENDING", "COMPLETED"], default: "PENDING" },
+      notificationSent: { type: Boolean, default: false },
     }, { _id: false })], default: [] },
     refundTotal: { type: Number, default: 0 },
     refunds: { type: [new Schema<IOrderRefund>({

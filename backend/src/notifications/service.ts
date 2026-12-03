@@ -48,6 +48,17 @@ export async function dispatchEvent(event: any) {
     CANCELLED: { en: "cancelled", ar: "تم إلغاؤه" },
   };
   switch (event.type) {
+    case "ORDER_ITEM_REPLACED": {
+      title = { en: "Item replaced", ar: "تم استبدال منتج" };
+      const credited = Number(event.amount) > 0;
+      const dueEn = `${event.balanceDue} ${currency?.symbol?.en || ""}`.trim();
+      const dueAr = `${event.balanceDue} ${currency?.symbol?.ar || currency?.symbol?.en || ""}`.trim();
+      body = {
+        en: `Order #${short}: ${event.originalName} × ${event.quantity} was replaced with ${event.replacementName} × ${event.replacementQuantity}. ${credited ? `${moneyEn} was credited to your wallet.` : "No money was added to your wallet."}${Number(event.balanceDue) > 0 ? ` Outstanding cash due on delivery: ${dueEn}.` : ""}`,
+        ar: `الطلب #${short}: تم استبدال ${event.originalName} × ${event.quantity} بـ ${event.replacementName} × ${event.replacementQuantity}. ${credited ? `تمت إضافة ${moneyAr} إلى محفظتك.` : "لم تتم إضافة مبلغ إلى محفظتك."}${Number(event.balanceDue) > 0 ? ` المبلغ المستحق نقداً عند التسليم: ${dueAr}.` : ""}`,
+      };
+      break;
+    }
     case "ORDER_CREATED": title = { en: "New order", ar: "طلب جديد" }; body = { en: `Order #${short} has been placed.`, ar: `تم استلام الطلب #${short}.` }; break;
     case "ORDER_STATUS": title = { en: "Order update", ar: "تحديث الطلب" }; body = { en: `Order #${short} is ${statusText[event.status]?.en || event.status}.`, ar: `الطلب #${short}: ${statusText[event.status]?.ar || event.status}.` }; break;
     case "DRIVER_ASSIGNED": title = { en: "Delivery assignment", ar: "تعيين التوصيل" }; body = { en: `The driver assignment for order #${short} has changed.`, ar: `تم تحديث السائق المكلّف بالطلب #${short}.` }; break;

@@ -1,3 +1,5 @@
+import { activateNotifications, drainNotificationOutboxes } from "../notifications/worker";
+import { Notification, NotificationDevice, NotificationPush, NotificationRuntime } from "../models/Notification";
 import { Product } from "../models/Product";
 import { previewOrderReplacement, replaceOrderItem, findReplacementProducts, type ReplacementInput } from "../services/orderReplacementService";
 import { settleDriverCash, listCashSettlements } from "../services/cashSettlementService";
@@ -29,14 +31,15 @@ beforeAll(async () => {
   await mongoose.connect(mongo.getUri(), { dbName: "replacement_standalone_tests" });
   const hello = await mongoose.connection.db!.admin().command({ hello: 1 });
   expect(hello.setName).toBeUndefined();
-  await Promise.all([Wallet.init(), Order.init(), User.init()]);
+  await Promise.all([Wallet.init(), Order.init(), User.init(), Notification.init(), NotificationPush.init(), NotificationDevice.init()]);
 }, 120000);
 
 afterAll(async () => { await mongoose.disconnect(); if (mongo) await mongo.stop(); });
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await Promise.all([Order.deleteMany({}), Product.deleteMany({}), Wallet.deleteMany({}), WalletTransaction.deleteMany({}), AuditLog.deleteMany({}), Currency.deleteMany({}), User.deleteMany({})]);
+  await Promise.all([Notification.deleteMany({}), NotificationDevice.deleteMany({}), NotificationPush.deleteMany({}), NotificationRuntime.deleteMany({}), Order.deleteMany({}), Product.deleteMany({}), Wallet.deleteMany({}), WalletTransaction.deleteMany({}), AuditLog.deleteMany({}), Currency.deleteMany({}), User.deleteMany({})]);
   vi.spyOn(mongoose.connection, "transaction").mockImplementation(() => { throw new Error("Transactions must not be used on standalone MongoDB"); });
+  await activateNotifications();
   branchId = new Types.ObjectId().toString();
   const primary = await Currency.create({ branchId, symbol: { en: "SYP" }, exchangeRate: 1, isPrimary: true, isActive: true });
   primaryId = primary._id;
@@ -242,4 +245,44 @@ test("an unpaid higher price shows the added balance without double counting col
   expect(updated.total).toBe(125);
   expect(updated.replacementBalanceDue).toBe(15);
   expect((await freshWallet()).balance).toBe(50);
+});
+
+test("replacement notifies customer once with item names, quantities and actual wallet credit", async () => {
+  await NotificationDevice.create({ user: userId, token: "ExpoPushToken[replacement-test]", language: "ar" });
+  const original = await product(25, { name: "Original apples" });
+  await Order.updateOne({ _id: order._id }, { $set: { "items.0.product": original._id } });
+  await apply(await request(await product(15, { name: "Replacement oranges" })));
+  await drainNotificationOutboxes();
+  await drainNotificationOutboxes();
+  const notifications = await Notification.find({ user: userId, type: "ORDER_ITEM_REPLACED" });
+  expect(notifications).toHaveLength(1);
+  expect(notifications[0].body?.en).toContain("Original apples × 1");
+  expect(notifications[0].body?.en).toContain("Replacement oranges × 1");
+  expect(notifications[0].body?.en).toContain("10 SYP was credited to your wallet");
+  expect(notifications[0].body?.ar).toContain("10 SYP");
+  expect(notifications[0].data).toMatchObject({ orderId: String(order._id), screen: "order" });
+  expect(await NotificationPush.countDocuments({ notification: notifications[0]._id })).toBe(1);
+  expect((await freshOrder()).replacements[0].notificationSent).toBe(true);
+});
+
+test("higher priced replacement notification states cash due without claiming a wallet credit", async () => {
+  await apply(await request(await product(40)));
+  await drainNotificationOutboxes();
+  const notification = await Notification.findOne({ user: userId, type: "ORDER_ITEM_REPLACED" }).orFail();
+  expect(notification.body?.en).toContain("No money was added to your wallet");
+  expect(notification.body?.en).toContain("Outstanding cash due on delivery: 15 SYP");
+  expect((await freshWallet()).balance).toBe(50);
+});
+
+test("replacement notification waits for recovery before claiming a wallet credit", async () => {
+  const payload = await request();
+  const failure = vi.spyOn(Wallet.prototype, "save").mockRejectedValueOnce(new Error("interrupted"));
+  await apply(payload);
+  failure.mockRestore();
+  await drainNotificationOutboxes();
+  expect(await Notification.countDocuments({ user: userId, type: "ORDER_ITEM_REPLACED" })).toBe(0);
+  await recoverPendingRefunds();
+  await drainNotificationOutboxes();
+  expect(await Notification.countDocuments({ user: userId, type: "ORDER_ITEM_REPLACED" })).toBe(1);
+  expect((await freshWallet()).balance).toBe(60);
 });

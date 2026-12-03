@@ -44,6 +44,25 @@ export async function drainNotificationOutboxes() {
       await Order.updateOne({ _id: order._id, "refunds.requestId": refund.requestId }, { $set: { "refunds.$.notificationSent": true } });
     }
   }
+  // Announce replacements only after any wallet credit has completed. The stable
+  // event key prevents duplicate inbox entries and push jobs after an interruption.
+  const replacements = Order.find({ replacements: { $elemMatch: { at: { $gte: activatedAt }, settlementStatus: "COMPLETED", notificationSent: { $ne: true } } } }).cursor();
+  for await (const order of replacements) {
+    for (const entry of order.replacements) {
+      if (entry.settlementStatus !== "COMPLETED" || entry.notificationSent || entry.at < activatedAt) continue;
+      const currency = entry.currency ? await Currency.findById(entry.currency).lean() : null;
+      const rate = order.currencyExchangeRate ?? (currency?.isPrimary ? 1 : currency?.exchangeRate || 1);
+      await dispatchEvent({
+        key: `replacement:${order._id}:${entry.requestId}`, type: "ORDER_ITEM_REPLACED", notifyStaff: false,
+        id: String(order._id), user: String(order.user), branchId: String(order.branchId),
+        originalName: entry.originalName, quantity: entry.quantity,
+        replacementName: entry.replacementName, replacementQuantity: entry.replacementQuantity,
+        amount: entry.walletAmount, currency: entry.currency,
+        balanceDue: Math.round((entry.balanceDue / rate + Number.EPSILON) * 1e8) / 1e8,
+      });
+      await Order.updateOne({ _id: order._id, "replacements.requestId": entry.requestId }, { $set: { "replacements.$.notificationSent": true } });
+    }
+  }
   const now = new Date();
   const announcements = Announcement.find({ isEnabled: true, startsAt: { $lte: now }, endsAt: { $gte: now }, notificationSent: { $ne: true }, $or: [{ startsAt: { $gte: activatedAt } }, { createdAt: { $gte: activatedAt } }] }).cursor();
   for await (const announcement of announcements) {
