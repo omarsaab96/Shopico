@@ -1,3 +1,4 @@
+import NotificationSoundSettings from "../components/NotificationSoundSettings";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Card from "../components/Card";
@@ -164,6 +165,7 @@ const SettingsPage = () => {
 
   return (
     <>
+      
       <form className="form" onSubmit={submit}>
         <Card title={t("settings.operational")} subTitle="">
           <div className="settingsFieldRow">
@@ -399,6 +401,8 @@ const SettingsPage = () => {
           </div>
         </Card>
 
+        <NotificationSoundSettings />
+
         {saveError && <div className="error" role="alert">{saveError}</div>}
         {canManage && (
           <button className="primary" disabled={saving || qrUploading || Boolean(qrEditorFile)}>
@@ -406,6 +410,8 @@ const SettingsPage = () => {
           </button>
         )}
       </form>
+
+      
       {qrEditorFile && <ImageEditorModal file={qrEditorFile}
         onApply={file => { setQrEditorFile(null); void uploadQr(file); }}
         onCancel={() => setQrEditorFile(null)} />}

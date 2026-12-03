@@ -14,6 +14,7 @@ import {
   updateOrderStatusSchema,
 } from "../validators/orderValidators";
 import {
+  deleteOrder,
   assignDriverToOrder,
   createOrder,
   estimateOrderDelivery,
@@ -164,4 +165,10 @@ export const setOrderLock = catchAsync(async (req: AuthRequest, res) => {
   order.$locals.changingOrderLock = true;
   await order.save();
   sendSuccess(res, order, order.isLocked ? "Order locked" : "Order unlocked");
+});
+
+export const adminDeleteOrder = catchAsync(async (req: AuthRequest, res) => {
+  if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
+  await deleteOrder(req.params.id, req.branchId);
+  sendSuccess(res, null, "Order deleted");
 });

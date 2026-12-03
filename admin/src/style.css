@@ -4026,3 +4026,165 @@ dialog[open]::backdrop {
     transition: none !important;
   }
 }
+/* Locked orders remain readable and can be opened for admin unlocking. */
+.order-id-with-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px;
+  border: 1px solid var(--gray-300);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: #ff7a7a;
+}
+
+.orders-basket-card.order-locked,
+.table tr.order-locked > td {
+  background: var(--bg-page);
+  color: var(--gray-600);
+}
+
+.orders-basket-card.order-locked {
+  border-color: var(--gray-300);
+  border-style: dashed;
+  box-shadow: none;
+  cursor: default;
+}
+
+.order-locked .link-btn {
+  color: var(--gray-600);
+}
+
+.order-locked .status-pill {
+  filter: saturate(0.3);
+}
+
+
+
+
+.notification-sound-switch {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 28px;
+  padding: 3px;
+  border: 1px solid var(--gray-600);
+  border-radius: 999px;
+  background: var(--gray-600);
+  cursor: pointer;
+  transition: background-color .18s, border-color .18s;
+}
+
+.notification-sound-switch > span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  transition: transform .18s;
+}
+
+.notification-sound-switch[aria-checked="true"] {
+  background: var(--orange-500);
+  border-color: var(--orange-500);
+}
+
+.notification-sound-switch[aria-checked="true"] > span {
+  transform: translateX(20px);
+}
+
+html[dir="rtl"] .notification-sound-switch[aria-checked="true"] > span {
+  transform: translateX(-20px);
+}
+
+/* .notification-sound-switch:focus-visible,
+.notification-sound-settings select:focus-visible,
+.notification-sound-settings input[type="range"]:focus-visible {
+  outline: 3px solid var(--orange-500) !important;
+  outline-offset: 4px;
+} */
+
+
+
+
+
+
+
+.notification-sound-settings input[type="range"] {
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  accent-color: var(--orange-500);
+  cursor: pointer;
+}
+
+.notification-sound-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.notification-sound-test {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+}
+
+.notification-sound-preview p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.notification-sound-permission {
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.notification-sound-permission-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.notification-sound-permission-help {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--gray-300);
+  border-radius: 10px;
+  background: var(--bg-page);
+}
+
+.notification-sound-permission-help ol {
+  margin: 0 0 12px;
+  padding-inline-start: 20px;
+}
+
+.notification-sound-permission-help li + li {
+  margin-top: 6px;
+}
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-sound-switch,
+  .notification-sound-switch > span {
+    transition: none;
+  }
+}

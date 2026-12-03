@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 
-export function OrderDragCard({ id, disabled, label, children, colorCode }: { id: string; disabled: boolean; label: string; children: ReactNode; colorCode: string }) {
+export function OrderDragCard({ id, disabled, label, children, colorCode, locked = false }: { id: string; disabled: boolean; label: string; children: ReactNode; colorCode: string; locked?: boolean }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({ id, disabled });
   const node = useRef<HTMLElement | null>(null);
   const previousTop = useRef<number | null>(null);
@@ -14,7 +14,7 @@ export function OrderDragCard({ id, disabled, label, children, colorCode }: { id
     previousTop.current = top;
   });
   return (
-    <article ref={element => { node.current = element; setNodeRef(element); }} className={`orders-basket-card ${colorCode.toLowerCase()} ${isDragging ? " orders-card-dragging" : ""}`}>
+    <article ref={element => { node.current = element; setNodeRef(element); }} className={`orders-basket-card ${colorCode.toLowerCase()} ${isDragging ? " orders-card-dragging" : ""}${locked ? " order-locked" : ""}`}>
       {!disabled &&
         <button
           type="button"

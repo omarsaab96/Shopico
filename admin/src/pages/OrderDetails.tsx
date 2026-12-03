@@ -1,3 +1,4 @@
+import OrderLockBadge from "../components/OrderLockBadge";
 import { useAuth } from "../context/AuthContext";
 import { isDriverAssignmentLocked } from "../utils/orderDriver";
 import { confirmAction } from "../utils/confirmation";
@@ -45,12 +46,13 @@ const getOrderAddressLabel = (order: Order) =>
 
 type PickerType = "status" | "driver" | null;
 
-const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; embedded?: boolean }) => {
+const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: string; embedded?: boolean; onDeleted?: () => void }) => {
   const { id: routeId = "" } = useParams();
   const id = orderId || routeId;
   const navigate = useNavigate();
   const { t, tStatus, lang } = useI18n();
   const { user } = useAuth();
+  const [deleteSaving, setDeleteSaving] = useState(false);
   const [lockSaving, setLockSaving] = useState(false);
   const { can, canAny } = usePermissions();
   const [order, setOrder] = useState<Order | null>(null);
@@ -74,7 +76,7 @@ const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; emb
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
   const canViewOrders = can("orders:view");
-  const canUpdateOrders = canViewOrders && can("orders:update") && !order?.isLocked && !lockSaving;
+  const canUpdateOrders = canViewOrders && can("orders:update") && !order?.isLocked && !lockSaving && !deleteSaving;
   const canViewCoupons = can("coupons:view");
   const canViewUsersPage = can("users:view");
   const canViewUserAbout = canAny(...USER_ABOUT_VIEW_PERMISSIONS);
@@ -352,8 +354,8 @@ const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; emb
   return (
     <div className="grid">
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        {order.isLocked && <strong role="status">{t("orders.locked")}</strong>}
-        {user?.role === "admin" && <button type="button" className="ghost-btn" disabled={lockSaving || driverSaving || statusSaving} onClick={async () => {
+        {order.isLocked && <strong className="order-id-with-lock" role="status"><OrderLockBadge />{t("orders.locked")}</strong>}
+        {user?.role === "admin" && <button type="button" className="ghost-btn" disabled={lockSaving || deleteSaving || driverSaving || statusSaving} onClick={async () => {
           setLockSaving(true);
           setDetailsError("");
           setActivePicker(null);
@@ -365,6 +367,29 @@ const OrderDetailsPage = ({ orderId, embedded = false }: { orderId?: string; emb
             setDetailsError(err?.response?.data?.message || err.message);
           } finally { setLockSaving(false); }
         }}>{t(order.isLocked ? "orders.unlock" : "orders.lock")}</button>}
+        {user?.role === "admin" && <button type="button" className="ghost-btn danger"
+          disabled={deleteSaving || lockSaving || driverSaving || statusSaving || order.isLocked}
+          title={order.isLocked ? t("orders.unlockBeforeDelete") : undefined}
+          onClick={async () => {
+            setDeleteSaving(true);
+            setDetailsError("");
+            setActivePicker(null);
+            setDriverRequiredStatus(null);
+            try {
+              const confirmed = await confirmAction({
+                danger: true, title: t("orders.delete"),
+                message: t("orders.deleteConfirm").replace("{order}", order._id.slice(-6)),
+                confirmLabel: t("delete"), cancelLabel: t("cancel"),
+              });
+              if (!confirmed) return;
+              await api.delete(`/orders/${order._id}`);
+              if (onDeleted) onDeleted();
+              else navigate("/orders", { replace: true });
+            } catch (err: any) {
+              setDetailsError(err?.response?.data?.message || err.message);
+            } finally { setDeleteSaving(false); }
+          }}>{t(deleteSaving ? "loading" : "orders.delete")}</button>}
+
       </div>
       {!embedded && <div className="page-header"
         style={{

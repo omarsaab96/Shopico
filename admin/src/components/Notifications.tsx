@@ -1,3 +1,4 @@
+import { getNotificationSound, setNotificationSound, useNotificationSound } from "../utils/notificationSound";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import NotificationToasts from "./NotificationToasts";
@@ -33,7 +34,7 @@ export default function Notifications() {
   const removeToast = useCallback((id: string) => setToasts(previous => previous.filter(item => item._id !== id)), []);
   const [, setStatus] = useState("connecting");
   const [error, setError] = useState("");
-  const [sound, setSound] = useState(localStorage.getItem("notificationSound") === "true");
+  const { enabled: sound } = useNotificationSound();
   const alerts = useRef<NotificationAlerts | null>(null);
   if (!alerts.current) alerts.current = new NotificationAlerts();
   const langRef = useRef(lang); langRef.current = lang;
@@ -86,7 +87,7 @@ export default function Notifications() {
                 }
                 void refresh();
                 window.dispatchEvent(new CustomEvent("shopico:notification", { detail: value }));
-                if (soundRef.current) void alerts.current?.play().catch(() => setError("Could not play notification sound. Click the speaker to try again."));
+                if (soundRef.current) void alerts.current?.play(getNotificationSound().tone, getNotificationSound().volume, getNotificationSound().duration).catch(() => setError("Could not play notification sound. Click the speaker to try again."));
                 alerts.current?.show(value, langRef.current, () => {
                   if (scopeRef.current === scope) void read(value);
                 });
@@ -103,10 +104,12 @@ export default function Notifications() {
     return () => { cancelled = true; controller.abort(); };
   }, [user?._id, selectedBranchId]);
   useEffect(() => {
-    const unlock = () => { if (soundRef.current) void alerts.current?.unlock().catch(() => {}); };
+    const unlock = () => { if (getNotificationSound().enabled) void alerts.current?.unlock().catch(() => {}); };
+    window.addEventListener("shopico:notification-sound", unlock);
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
     return () => {
+      window.removeEventListener("shopico:notification-sound", unlock);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       alerts.current?.dispose();
@@ -119,11 +122,10 @@ export default function Notifications() {
   };
   const toggleSound = () => {
     const enabled = !sound;
-    setSound(enabled); soundRef.current = enabled;
-    localStorage.setItem("notificationSound", String(enabled));
+    setNotificationSound({ enabled }); soundRef.current = enabled;
     if (enabled) {
       setError("");
-      void alerts.current?.play().catch(() => setError("Could not play notification sound. Click the speaker to try again."));
+      void alerts.current?.play(getNotificationSound().tone, getNotificationSound().volume, getNotificationSound().duration).catch(() => setError("Could not play notification sound. Click the speaker to try again."));
       requestDesktop();
     }
   };

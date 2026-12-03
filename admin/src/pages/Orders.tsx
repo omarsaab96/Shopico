@@ -1,3 +1,4 @@
+import OrderLockBadge from "../components/OrderLockBadge";
 import { isDriverAssignmentLocked } from "../utils/orderDriver";
 import { confirmAction } from "../utils/confirmation";
 import ModalSurface from "../components/ModalSurface";
@@ -250,9 +251,11 @@ const OrdersPage = () => {
     setOrders((prev) =>
       prev.map((item) =>
         item._id === order._id
-          ? { ...item, status: status === "SHIPPING" && !item.driverStartedAt ? "PROCESSING" : status,
-              driverReadyAt: status === "SHIPPING" ? item.driverReadyAt || new Date().toISOString() : ["PENDING", "PROCESSING", "CANCELLED"].includes(status) ? null : item.driverReadyAt,
-              paymentStatus: paymentStatus ?? item.paymentStatus }
+          ? {
+            ...item, status: status === "SHIPPING" && !item.driverStartedAt ? "PROCESSING" : status,
+            driverReadyAt: status === "SHIPPING" ? item.driverReadyAt || new Date().toISOString() : ["PENDING", "PROCESSING", "CANCELLED"].includes(status) ? null : item.driverReadyAt,
+            paymentStatus: paymentStatus ?? item.paymentStatus
+          }
           : item
       )
     );
@@ -340,7 +343,10 @@ const OrdersPage = () => {
   const renderBasketCard = (order: Order) => (
     <>
       <div className="orders-basket-card-heading">
-        <button className="link-btn" type="button" onClick={() => openOrderDetails(order._id)}>#{order._id.slice(-6)}</button>
+        <span className="order-id-with-lock">
+          {order.isLocked && <OrderLockBadge />}
+          <button className="link-btn" type="button" onClick={() => openOrderDetails(order._id)}>#{order._id.slice(-6)}</button>
+        </span>
         <strong style={{ pointerEvents: 'none' }}>
           {formatOrderMoney(order.total, order.currency)}
         </strong>
@@ -531,7 +537,7 @@ const OrdersPage = () => {
                         <span className="skeleton-line w-100" />
                       </div>
                     )) : group.length === 0 ? <p className="orders-basket-empty muted">{t("noOrders")}</p> : group.map(order => (
-                      <OrderDragCard key={order._id} id={order._id} disabled={order.isLocked || !canUpdateOrders || boardUpdatingId !== null} label={`${t("orders.dragOrder")} #${order._id.slice(-6)}`} colorCode={tStatus(status)}>
+                      <OrderDragCard key={order._id} id={order._id} locked={order.isLocked} disabled={order.isLocked || !canUpdateOrders || boardUpdatingId !== null} label={`${t("orders.dragOrder")} #${order._id.slice(-6)}`} colorCode={tStatus(status)}>
                         {renderBasketCard(order)}
                       </OrderDragCard>
                     ))}
@@ -578,11 +584,14 @@ const OrdersPage = () => {
               </tr>
             ) : (
               orders.map((order) => (
-                <tr key={order._id} id={`order-row-${order._id}`}>
+                <tr key={order._id} id={`order-row-${order._id}`} className={order.isLocked ? "order-locked" : undefined}>
                   <td>
-                    <button className="link-btn" type="button" onClick={() => openOrderDetails(order._id)}>
-                      {order._id.slice(-6)}
-                    </button>
+                    <span className="order-id-with-lock">
+                      <button className="link-btn" type="button" onClick={() => openOrderDetails(order._id)}>
+                        {order._id.slice(-6)}
+                      </button>
+                      {order.isLocked && <OrderLockBadge />}
+                    </span>
                   </td>
                   <td>
                     {canOpenUserDetails && getOrderUserId(order) ? (
@@ -600,7 +609,7 @@ const OrdersPage = () => {
                   </td>
                   <td>{formatOrderDateTime(order.createdAt)}</td>
                   <td>
-                    {editingId === order._id && editDraft ? (
+                    {!order.isLocked && editingId === order._id && editDraft ? (
                       <button className="onHoverEdit" style={{ "backgroundColor": "transparent", "border": "none", "padding": 0 }} type="button" onClick={() => setActiveEditPicker("status")}>
                         <StatusPill value={editDraft.status} />
                       </button>
@@ -609,7 +618,7 @@ const OrdersPage = () => {
                     )}
                   </td>
                   <td>
-                    {editingId === order._id && editDraft ? (
+                    {!order.isLocked && editingId === order._id && editDraft ? (
                       <>
                         <StatusPill value={editDraft.paymentStatus} /> {order.paymentMethod}
                         {(order.paymentMethod === "SHAM_CASH" || order.paymentMethod === "BANK_TRANSFER") && editDraft.paymentStatus !== "CONFIRMED" && (
@@ -631,7 +640,7 @@ const OrdersPage = () => {
                   </td>
                   <td>{formatOrderMoney(order.total, order.currency)}</td>
                   <td>
-                    {editingId === order._id && editDraft && !isDriverAssignmentLocked(order) ? (
+                    {!order.isLocked && editingId === order._id && editDraft && !isDriverAssignmentLocked(order) ? (
                       drivers.length === 0 ? (
                         <span className="muted">-</span>
                       ) : (

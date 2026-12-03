@@ -32,7 +32,7 @@ export default function OrderDetailsModal({ orderId, onClose }: { orderId: strin
         <button type="button" className="ghost-btn" autoFocus onClick={onClose}>{t("close")}</button>
       </div>
       <div className="order-details-modal-body" >
-        <OrderDetailsPage key={orderId} orderId={orderId} embedded />
+        <OrderDetailsPage key={orderId} orderId={orderId} embedded onDeleted={onClose} />
       </div>
     </ModalContent></dialog>,
     document.body
