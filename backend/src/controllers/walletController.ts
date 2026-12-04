@@ -45,7 +45,7 @@ export const adminCreateTopUpRequest = catchAsync(async (req: AuthRequest, res) 
   const user = payload.userId
     ? await User.findById(payload.userId)
     : await User.findOne({ email: payload.email });
-  if (!user) return res.status(404).json({ success: false, message: "User not found" });
+  if (!user || user.deletedAt) return res.status(404).json({ success: false, message: "User not found" });
   const userBranchIds = (user as any).branchIds || [];
   const allowed = userBranchIds.some((id: any) => id.toString() === req.branchId);
   if (!allowed) return res.status(403).json({ success: false, message: "User not in branch" });

@@ -34,7 +34,7 @@ export const campaignSchema = z.object({
 });
 
 export async function campaignRecipients(branchId: string, audience: z.infer<typeof audienceSchema>) {
-  const filter: Record<string, unknown> = { role: "customer", branchIds: branchId };
+  const filter: Record<string, unknown> = { deletedAt: null, role: "customer", branchIds: branchId };
   if (audience.kind === "USERS") filter._id = { $in: audience.userIds };
   if (audience.kind === "LEVELS") filter.membershipLevel = { $in: audience.levels };
   if (audience.kind === "USER") filter._id = audience.userId;
@@ -85,7 +85,7 @@ export async function drainNotificationCampaigns() {
   for (const campaign of campaigns) {
     const end = Math.min(campaign.recipientCount, campaign.processedCount + 100);
     for (let index = campaign.processedCount; index < end; index++) {
-      const user = await User.findOne({ _id: campaign.recipients[index], role: "customer", branchIds: campaign.branchId });
+      const user = await User.findOne({ _id: campaign.recipients[index], deletedAt: null, role: "customer", branchIds: campaign.branchId });
       if (user) await deliverCampaignNotification(campaign, user);
       await NotificationCampaign.updateOne({ _id: campaign._id, status: { $ne: "COMPLETED" } }, {
         $max: { processedCount: index + 1 }, $set: { status: index + 1 === campaign.recipientCount ? "COMPLETED" : "SENDING" },

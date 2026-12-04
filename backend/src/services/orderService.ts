@@ -155,7 +155,7 @@ export const getOrderById = async (id: string, userId?: Types.ObjectId, branchId
   const orderUserId =
     typeof order.user === "string"
       ? order.user
-      : ((order.user as { _id?: Types.ObjectId | string })._id?.toString() ?? order.user.toString());
+      : ((order.user as { _id?: Types.ObjectId | string } | null)?._id?.toString() ?? order.user?.toString());
   if (userId && orderUserId !== userId.toString()) return null;
   return order;
 };
@@ -681,7 +681,7 @@ export const updateOrderStatus = async (
   assertOrderCanRemainActive(order, status);
   const previousDriverId = order.driverId;
   if (driverId) {
-    const driver = await User.findOne({ _id: driverId, role: "driver", branchIds: order.branchId });
+    const driver = await User.findOne({ _id: driverId, deletedAt: null, role: "driver", branchIds: order.branchId });
     if (!driver) throw { status: 400, message: "Choose a driver from this branch" };
     order.driverId = driver._id;
     if (String(previousDriverId || "") !== driverId) {
@@ -693,7 +693,7 @@ export const updateOrderStatus = async (
   if (["PROCESSING", "SHIPPING"].includes(status) && !order.driverId) {
     throw { status: 400, message: status === "PROCESSING" ? "A driver must be assigned before processing" : "A driver must be assigned before shipping" };
   }
-  if (["PROCESSING", "SHIPPING"].includes(status) && !driverId && !await User.exists({ _id: order.driverId, role: "driver", branchIds: order.branchId })) {
+  if (["PROCESSING", "SHIPPING"].includes(status) && !driverId && !await User.exists({ _id: order.driverId, deletedAt: null, role: "driver", branchIds: order.branchId })) {
     throw { status: 400, message: "Choose a driver from this branch" };
   }
   // Staff release an order to the driver; only the driver's start ships it.
@@ -740,7 +740,7 @@ export const assignDriverToOrder = async (orderId: string, driverId: string, bra
   assertDriverCanChange(order, driverId);
   const previousDriverId = order.driverId;
 
-  const driver = await User.findOne({ _id: driverId, role: "driver", branchIds: order.branchId });
+  const driver = await User.findOne({ _id: driverId, deletedAt: null, role: "driver", branchIds: order.branchId });
   if (!driver) throw { status: 404, message: "Driver not found" };
 
   order.driverId = driver._id;
@@ -788,7 +788,7 @@ export const updateOrderDetails = async (
         await syncDriverStatus(previousDriverId);
       }
     } else {
-      const driver = await User.findOne({ _id: payload.driverId, role: "driver", branchIds: order.branchId });
+      const driver = await User.findOne({ _id: payload.driverId, deletedAt: null, role: "driver", branchIds: order.branchId });
       if (!driver) throw { status: 404, message: "Driver not found" };
       order.driverId = driver._id;
       order.driverLocation = null;

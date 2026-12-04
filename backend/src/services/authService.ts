@@ -38,7 +38,7 @@ export const registerUser = async (name: string, email: string, password: string
 
 export const loginUser = async (email: string, password: string) => {
   const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw { status: 401, message: "Invalid credentials" };
   }
   if (!user.password) {
@@ -56,7 +56,7 @@ export const loginUser = async (email: string, password: string) => {
 
 export const getPasswordStatus = async (email: string, setupToken?: string) => {
   const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) return { exists: false, hasPassword: false };
+  if (!user || user.deletedAt) return { exists: false, hasPassword: false };
   const canSetPassword = Boolean(
     !user.password &&
     setupToken &&
@@ -69,7 +69,7 @@ export const getPasswordStatus = async (email: string, setupToken?: string) => {
 
 export const setPasswordForUser = async (email: string, setupToken: string, password: string) => {
   const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw { status: 404, message: "User not found" };
   }
   if (user.password) {
@@ -97,7 +97,7 @@ export const setPasswordForUser = async (email: string, setupToken: string, pass
 export const refreshTokens = async (token: string) => {
   const payload = verifyRefreshToken(token);
   const user = await User.findById(payload.sub);
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw { status: 401, message: "Invalid refresh token" };
   }
   const accessToken = signAccessToken(user);

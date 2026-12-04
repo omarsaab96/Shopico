@@ -25,6 +25,7 @@ export interface IUser extends Document {
   membershipLevel: string;
   membershipGraceUntil?: Date | null;
   points: number;
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,6 +54,7 @@ const UserSchema = new Schema<IUser>(
     membershipLevel: { type: String, default: "None" },
     membershipGraceUntil: { type: Date, default: null },
     points: { type: Number, default: 0 },
+    deletedAt: { type: Date, default: null, index: true },
   },
   { timestamps: true }
 );

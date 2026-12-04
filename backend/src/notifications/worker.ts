@@ -92,7 +92,7 @@ export async function deliverNotificationPushes() {
     try {
       const [user, device, preferences] = await Promise.all([User.findById(job.user), NotificationDevice.findOne({ token: job.token, user: job.user }), NotificationPreferences.findOne({ user: job.user })]);
       const notification = user ? await Notification.findOne({ _id: job.notification, ...notificationAccess(user) }) : null;
-      if (!notification || !device || (device.sessionExpiresAt && device.sessionExpiresAt <= now) || preferences?.pushEnabled === false || (["ANNOUNCEMENT", "CAMPAIGN"].includes(notification.type) && preferences?.promotionsEnabled === false)) {
+      if (!user || user.deletedAt || !notification || !device || (device.sessionExpiresAt && device.sessionExpiresAt <= now) || preferences?.pushEnabled === false || (["ANNOUNCEMENT", "CAMPAIGN"].includes(notification.type) && preferences?.promotionsEnabled === false)) {
         job.status = "DONE";
       } else {
         let result: any;

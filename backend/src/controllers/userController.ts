@@ -37,7 +37,7 @@ const getCreatableUserRoles = (req: any): UserRole[] => {
 
 const getScopedUserFilter = (req: any, baseFilter: Record<string, unknown> = {}) => {
   const visibleRoles = getVisibleUserRoles(req);
-  return { ...baseFilter, role: { $in: visibleRoles } };
+  return { ...baseFilter, deletedAt: null, role: { $in: visibleRoles } };
 };
 
 const canViewRole = (req: any, role?: UserRole) => {
@@ -186,7 +186,11 @@ export const deleteUser = catchAsync(async (req, res) => {
   if (req.user?._id?.toString() === req.params.id) {
     return res.status(400).json({ success: false, message: "Cannot delete your own account" });
   }
-  const user = await User.findOneAndDelete(getScopedUserFilter(req, { _id: req.params.id, branchIds: req.branchId }));
+  const user = await User.findOneAndUpdate(
+    getScopedUserFilter(req, { _id: req.params.id, branchIds: req.branchId }),
+    { $set: { deletedAt: new Date(), passwordSetupToken: null, passwordSetupExpires: null } },
+    { new: true }
+  );
   if (!user) return res.status(404).json({ success: false, message: "User not found" });
   sendSuccess(res, { _id: user._id }, "User deleted");
 });

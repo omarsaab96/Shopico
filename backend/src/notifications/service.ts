@@ -81,11 +81,11 @@ export async function dispatchEvent(event: any) {
     if (event.previousDriverId) ids.add(String(event.previousDriverId));
   }
   if (event.type === "ANNOUNCEMENT") {
-    const customers = User.find({ role: "customer", branchIds: event.branchId }).cursor();
+    const customers = User.find({ deletedAt: null, role: "customer", branchIds: event.branchId }).cursor();
     for await (const user of customers) await deliver(event, user, title, body, data);
     return;
   }
-  const recipients = await User.find({ _id: { $in: [...ids] } });
+  const recipients = await User.find({ deletedAt: null, _id: { $in: [...ids] } });
   for (const user of recipients) {
     if (event.notifyStaff === false && staffRoles.includes(user.role)) continue;
     // Routine delivery progress is useful to customers, but redundant for drivers.
@@ -101,7 +101,7 @@ export async function dispatchEvent(event: any) {
   const permission = event.type.startsWith("ORDER") || ["DRIVER_ASSIGNED", "PAYMENT_CONFIRMED", "REFUND_COMPLETED"].includes(event.type)
     ? "orders:view" : event.type.startsWith("TOPUP") ? "wallet:topups:view" : undefined;
   if (permission && event.branchId && event.notifyStaff !== false) {
-    const staff = User.find({ role: { $in: staffRoles }, branchIds: event.branchId, permissions: permission }).cursor();
+    const staff = User.find({ deletedAt: null, role: { $in: staffRoles }, branchIds: event.branchId, permissions: permission }).cursor();
     for await (const user of staff) if (!ids.has(String(user._id))) await deliver(event, user, title, body, data, permission);
   }
 }

@@ -11,7 +11,6 @@ import { refreshMembershipFromWallet } from "../utils/membership";
 import { User } from "../models/User";
 import { AuditLog } from "../models/AuditLog";
 import bcrypt from "bcryptjs";
-import { Cart } from "../models/Cart";
 import jwt from "jsonwebtoken";
 import { NotificationDevice } from "../models/Notification";
 import { normalizePhone } from "../utils/phone";
@@ -197,12 +196,14 @@ export const deleteMe = catchAsync(async (req: AuthRequest, res) => {
   const matches = await bcrypt.compare(payload.password, user.password);
   if (!matches) return res.status(400).json({ success: false, message: "Password is incorrect" });
 
-  await Wallet.deleteOne({ user: user._id });
-  await Cart.deleteOne({ user: user._id });
-  await User.findByIdAndDelete(user._id);
+  user.deletedAt = new Date();
+  user.passwordSetupToken = null;
+  user.passwordSetupExpires = null;
+  await user.save();
   // Remove device bindings and private inbox data when the account is deleted.
   const { Notification, NotificationDevice, NotificationPreferences, NotificationPush } = await import("../models/Notification");
   await Promise.all([Notification.deleteMany({ user: user._id }), NotificationDevice.deleteMany({ user: user._id }), NotificationPreferences.deleteMany({ user: user._id }), NotificationPush.deleteMany({ user: user._id })]);
   await AuditLog.create({ user: req.user._id, type: "auth", action: "USER_DELETE_PROFILE", result: "SUCCESS" });
+  res.clearCookie("refreshToken");
   sendSuccess(res, { _id: req.user._id }, "Profile deleted");
 });

@@ -22,7 +22,7 @@ router.get("/customers", catchAsync(async (req, res) => {
   const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const paged = req.query.paged === "true";
   const cursor = typeof req.query.cursor === "string" && /^[a-f0-9]{24}$/i.test(req.query.cursor) ? req.query.cursor : undefined;
-  const customers = await User.find({ role: "customer", branchIds: req.branchId,
+  const customers = await User.find({ deletedAt: null, role: "customer", branchIds: req.branchId,
     ...(q ? { $or: ["name", "email", "phone"].map(field => ({ [field]: { $regex: escaped, $options: "i" } })) } : {}),
     ...(paged && cursor ? { _id: { $gt: cursor } } : {}),
   }).select("name email phone").sort(paged ? { _id: 1 } : { name: 1 }).limit(paged ? 51 : 30).lean();

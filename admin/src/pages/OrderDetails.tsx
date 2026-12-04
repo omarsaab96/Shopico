@@ -474,10 +474,10 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
                     onClick={() => loadUserDetails(customerId)}
                     disabled={userDetailsLoading === customerId}
                   >
-                    {userDetailsLoading === customerId ? <div className="spinner small"></div> : customer?.name || customer?.email || String(order.user)}
+                    {userDetailsLoading === customerId ? <div className="spinner small"></div> : customer?.name || customer?.email || (typeof order.user === "string" ? order.user : t("unknownUser"))}
                   </button>
                 ) : (
-                  customer?.name || customer?.email || String(order.user)
+                  customer?.name || customer?.email || (typeof order.user === "string" ? order.user : t("unknownUser"))
                 )}
               </div>
             </div>

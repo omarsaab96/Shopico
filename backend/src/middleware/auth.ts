@@ -15,7 +15,7 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
     }
     const payload = jwt.verify(token, env.jwtSecret) as { sub: string };
     const user = await User.findById(payload.sub);
-    if (!user) {
+    if (!user || user.deletedAt) {
       return res.status(401).json({ success: false, message: "Invalid token" });
     }
     req.user = user;

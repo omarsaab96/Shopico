@@ -28,7 +28,7 @@ const router = Router();
 router.get("/", authenticate, attachBranchContext, listOrders);
 router.get("/driver", authenticate, authorize("driver"), listDriverOrders);
 router.get("/drivers", authenticate, authorize("admin", "manager", "staff"), requirePermissions("orders:view", "orders:update"), requireBranchContext, catchAsync(async (req, res) => {
-  const drivers = await User.find({ role: "driver", branchIds: req.branchId }).select("name driverStatus").sort({ name: 1 });
+  const drivers = await User.find({ deletedAt: null, role: "driver", branchIds: req.branchId }).select("name driverStatus").sort({ name: 1 });
   sendSuccess(res, drivers);
 }));
 router.get(
