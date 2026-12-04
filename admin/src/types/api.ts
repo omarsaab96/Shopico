@@ -113,7 +113,7 @@ export interface Order {
   refundTotal?: number;
   refunds?: OrderRefund[];
   _id: string;
-  user: ApiUser | string;
+  user: ApiUser | string | null;
   items: OrderItem[];
   currency?: Currency | string;
   addressRef?: OrderAddressRef | string | null;

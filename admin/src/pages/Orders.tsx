@@ -100,7 +100,7 @@ const OrdersPage = () => {
     return candidate && objectIdPattern.test(candidate) ? candidate : "";
   };
 
-  const getOrderUserLabel = (order: Order) => (typeof order.user === "string" ? order.user : order.user.email);
+  const getOrderUserLabel = (order: Order) => (typeof order.user === "string" ? order.user : order.user?.email || t("unknownUser"));
   const resolveCurrency = (currency?: Currency | string) => {
     const currencyId = typeof currency === "string" ? currency : currency?._id;
     const fromList = currencyId ? currencies.find((item) => item._id === currencyId) : undefined;
@@ -264,7 +264,7 @@ const OrdersPage = () => {
       setOrders((prev) => prev.map((item) => (item._id === order._id ? {
         ...updated,
         // Status updates return reference IDs; keep the details already loaded for this order.
-        user: typeof updated.user === "string" && typeof item.user !== "string" && item.user._id === updated.user ? item.user : updated.user,
+        user: typeof updated.user === "string" && typeof item.user !== "string" && item.user?._id === updated.user ? item.user : updated.user,
         currency: typeof updated.currency === "string" && typeof item.currency !== "string" && item.currency?._id === updated.currency ? item.currency : updated.currency,
       } : item)));
       return true;
@@ -354,7 +354,7 @@ const OrdersPage = () => {
 
       <div className="orders-basket-card-heading" style={{ marginBottom: 10 }}>
         <div className="orders-basket-customer">
-          {typeof order.user === "string" ? order.user : order.user.name || order.user.email}
+          {typeof order.user === "string" ? order.user : order.user?.name || order.user?.email || t("unknownUser")}
         </div>
 
         <time className="muted" dateTime={order.createdAt}>

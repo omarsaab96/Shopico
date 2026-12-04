@@ -406,7 +406,7 @@ const DashboardPage = () => {
               orders.slice(0, 5).map((order) => (
                 <tr key={order._id}>
                   <td>{order._id.slice(-6)}</td>
-                  <td>{typeof order.user === "string" ? order.user : order.user.email}</td>
+                  <td>{typeof order.user === "string" ? order.user : order.user?.email || t("unknownUser")}</td>
                   <td>
                     <StatusPill value={order.status} />
                   </td>
