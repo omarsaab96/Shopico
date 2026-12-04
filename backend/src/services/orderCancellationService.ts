@@ -43,7 +43,7 @@ export async function cancelCustomerOrder(orderId: string, userId: Types.ObjectI
       $set: { status: "CANCELLED", cancelledByCustomer: true, refundTotal: order.total },
       $inc: { __v: 1 },
       $push: {
-        statusHistory: { status: "CANCELLED", at: now },
+        statusHistory: { status: "CANCELLED", at: now, actor: userId },
         refunds: {
           kind: "CUSTOMER_CANCELLATION", requestId: REQUEST_ID, itemIndex: -1, quantity: 0,
           amount: order.total, walletAmount: wallet ? order.walletDebitAmount : 0,

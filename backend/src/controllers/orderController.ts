@@ -91,7 +91,7 @@ export const estimateDelivery = catchAsync(async (req: AuthRequest, res) => {
 export const adminUpdateOrder = catchAsync(async (req, res) => {
   const payload = updateOrderStatusSchema.parse(req.body);
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
-  const order = await updateOrderStatus(req.params.id, payload.status, payload.paymentStatus, req.branchId, payload.driverId);
+  const order = await updateOrderStatus(req.params.id, payload.status, payload.paymentStatus, req.branchId, payload.driverId, undefined, req.user!._id);
   sendSuccess(res, order, "Order updated");
 });
 

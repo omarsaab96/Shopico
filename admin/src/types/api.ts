@@ -114,6 +114,7 @@ export interface Order {
   refunds?: OrderRefund[];
   _id: string;
   user: ApiUser | string | null;
+  createdBy?: string;
   items: OrderItem[];
   currency?: Currency | string;
   addressRef?: OrderAddressRef | string | null;
@@ -137,7 +138,7 @@ export interface Order {
   lng?: number;
   notes?: string;
   rewardApplied?: boolean;
-  statusHistory?: { status: string; at: string }[];
+  statusHistory?: { status: string; at: string; actor?: Pick<ApiUser, "_id" | "name" | "email"> | string | null }[];
   createdAt: string;
   updatedAt?: string;
 }

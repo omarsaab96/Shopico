@@ -26,6 +26,8 @@ export interface IUser extends Document {
   membershipGraceUntil?: Date | null;
   points: number;
   deletedAt?: Date | null;
+  deletedBy?: Types.ObjectId | string | null;
+  deletionSource?: "SELF" | "ADMIN" | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -55,6 +57,8 @@ const UserSchema = new Schema<IUser>(
     membershipGraceUntil: { type: Date, default: null },
     points: { type: Number, default: 0 },
     deletedAt: { type: Date, default: null, index: true },
+    deletedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    deletionSource: { type: String, enum: ["SELF", "ADMIN", null], default: null },
   },
   { timestamps: true }
 );

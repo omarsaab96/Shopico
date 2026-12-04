@@ -188,9 +188,28 @@ export const deleteUser = catchAsync(async (req, res) => {
   }
   const user = await User.findOneAndUpdate(
     getScopedUserFilter(req, { _id: req.params.id, branchIds: req.branchId }),
-    { $set: { deletedAt: new Date(), passwordSetupToken: null, passwordSetupExpires: null } },
+    { $set: { deletedAt: new Date(), deletedBy: req.user!._id, deletionSource: "ADMIN", passwordSetupToken: null, passwordSetupExpires: null } },
     { new: true }
   );
   if (!user) return res.status(404).json({ success: false, message: "User not found" });
   sendSuccess(res, { _id: user._id }, "User deleted");
+});
+
+export const listAccountActivity = catchAsync(async (req, res) => {
+  const { status, q } = req.query as { status?: string; q?: string };
+  const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+  const limit = 50;
+  const filter: Record<string, unknown> = { branchIds: req.branchId };
+  if (status === "active") filter.deletedAt = null;
+  if (status === "deleted") filter.deletedAt = { $ne: null };
+  if (q?.trim()) {
+    const escaped = q.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }];
+  }
+  const [users, total] = await Promise.all([
+    User.find(filter).select("name email role createdAt deletedAt deletedBy deletionSource")
+      .populate("deletedBy", "name email").sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    User.countDocuments(filter),
+  ]);
+  sendSuccess(res, { users, total, page, limit });
 });

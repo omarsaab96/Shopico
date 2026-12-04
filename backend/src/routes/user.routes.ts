@@ -5,6 +5,7 @@ import {
   deleteUser,
   getUserDetails,
   listUsers,
+  listAccountActivity,
   updateUser,
   updateUserBranches,
   updateUserPermissions,
@@ -12,6 +13,7 @@ import {
 import { requireBranchContext } from "../middleware/branch";
 
 const router = Router();
+router.get("/account-activity", authenticate, authorize("admin"), requireBranchContext, listAccountActivity);
 
 router.get(
   "/",

@@ -197,6 +197,8 @@ export const deleteMe = catchAsync(async (req: AuthRequest, res) => {
   if (!matches) return res.status(400).json({ success: false, message: "Password is incorrect" });
 
   user.deletedAt = new Date();
+  user.deletedBy = req.user._id;
+  user.deletionSource = "SELF";
   user.passwordSetupToken = null;
   user.passwordSetupExpires = null;
   await user.save();

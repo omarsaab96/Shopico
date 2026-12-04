@@ -146,6 +146,7 @@ export const getOrderById = async (id: string, userId?: Types.ObjectId, branchId
     .populate("currency")
     .populate("refunds.currency")
     .populate("user", "name phone phoneCountryCode email")
+    .populate("statusHistory.actor", "name email")
     .populate("driverId", "name phone phoneCountryCode email driverStatus ratingAverage ratingCount")
     .populate("branchId")
     .populate("items.product")
@@ -162,6 +163,7 @@ export const getOrderById = async (id: string, userId?: Types.ObjectId, branchId
 
 const populateOrderDetail = (query: ReturnType<typeof Order.findById>) =>
   query
+    .populate("statusHistory.actor", "name email")
     .populate("currency")
     .populate("refunds.currency")
     .populate("user")
@@ -546,6 +548,7 @@ const createOrderWithLock = async (
 
     return await Order.create({
       user: userId,
+      createdBy: userId,
       openingStatus: getOpeningStatus(branch),
       branchId,
       currency: orderCurrency._id,
@@ -575,7 +578,7 @@ const createOrderWithLock = async (
       couponDiscount: couponResult.discount,
       total,
       rewardApplied: rewardResult.applied,
-      statusHistory: [{ status: "PENDING", at: new Date() }],
+      statusHistory: [{ status: "PENDING", at: new Date(), actor: userId }],
     });
   })().catch(async (error) => {
     // A failed payment/order write must leave the selected reward available for retry.
@@ -651,7 +654,8 @@ export const updateOrderStatus = async (
   paymentStatus?: "PENDING" | "CONFIRMED",
   branchId?: string,
   driverId?: string,
-  expectedDriverId?: string
+  expectedDriverId?: string,
+  actorId?: Types.ObjectId
 ) => {
   const filter: Record<string, unknown> = { _id: orderId };
   if (branchId) filter.branchId = branchId;
@@ -713,7 +717,7 @@ export const updateOrderStatus = async (
   const previousStatus = order.status;
   order.status = status;
   if (paymentStatus) order.paymentStatus = paymentStatus;
-  order.statusHistory.push({ status, at: new Date() });
+  order.statusHistory.push({ status, at: new Date(), actor: actorId || expectedDriverId });
   // Driver updates alert the dashboard; staff edits only alert customers/drivers.
   order.$locals.notifyStaff = Boolean(expectedDriverId);
   await order.save();

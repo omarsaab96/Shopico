@@ -68,7 +68,7 @@ export async function refundOrderItem(orderId: string, branchId: string, actorId
     order.deliveryDiscount = result.deliveryDiscount;
     if (result.cancelOrder) {
       order.status = "CANCELLED";
-      order.statusHistory.push({ status: "CANCELLED", at: new Date() });
+      order.statusHistory.push({ status: "CANCELLED", at: new Date(), actor: actorId });
     }
     order.currencyExchangeRate = result.rate;
     order.refundTotal = refundMoney((order.refundTotal || 0) + result.amount);

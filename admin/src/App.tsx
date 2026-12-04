@@ -13,6 +13,7 @@ const ProductsPage = lazy(() => import("./pages/Products"));
 const CategoriesPage = lazy(() => import("./pages/Categories"));
 const OrdersPage = lazy(() => import("./pages/Orders"));
 const OrderDetailsPage = lazy(() => import("./pages/OrderDetails"));
+const AccountActivityPage = lazy(() => import("./pages/AccountActivity"));
 const UsersPage = lazy(() => import("./pages/Users"));
 const WalletPage = lazy(() => import("./pages/Wallet"));
 const NotificationCampaignsPage = lazy(() => import("./pages/NotificationCampaigns"));
@@ -120,6 +121,7 @@ const App = () => {
                 </RequirePermission>
               }
             />
+            <Route path="account-activity" element={<BranchScoped><AccountActivityPage /></BranchScoped>} />
             <Route path="cash-settlements" element={<RequirePermission anyOf={["cash-settlements:view"]}><BranchScoped><CashSettlementsPage /></BranchScoped></RequirePermission>} />
             <Route
               path="wallet"

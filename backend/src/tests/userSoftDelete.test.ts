@@ -5,10 +5,33 @@ import { signAccessToken, signRefreshToken } from "../services/tokenService";
 import { authenticate } from "../middleware/auth";
 import { deleteUser } from "../controllers/userController";
 import { Types } from "mongoose";
+import bcrypt from "bcryptjs";
+import { deleteMe } from "../controllers/authController";
+import { AuditLog } from "../models/AuditLog";
+import { Notification, NotificationDevice, NotificationPreferences, NotificationPush } from "../models/Notification";
 
 afterEach(() => vi.restoreAllMocks());
 
 const deletedUser = () => new User({ name: "Deleted", email: "deleted@example.com", deletedAt: new Date() });
+
+test("self deletion preserves the account and records the owner as the deleting user", async () => {
+  const user = new User({ name: "Customer", email: "self@example.com", password: "hashed" });
+  vi.spyOn(User, "findById").mockResolvedValue(user);
+  vi.spyOn(bcrypt, "compare").mockImplementation(async () => true);
+  const save = vi.spyOn(user, "save").mockResolvedValue(user);
+  const remove = vi.spyOn(User, "findByIdAndDelete");
+  vi.spyOn(AuditLog, "create").mockResolvedValue({} as any);
+  for (const model of [Notification, NotificationDevice, NotificationPreferences, NotificationPush]) vi.spyOn(model as any, "deleteMany").mockResolvedValue({});
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn(), clearCookie: vi.fn() };
+  const next = vi.fn();
+  await deleteMe({ body: { password: "password" }, user } as any, res as any, next);
+  expect(next).not.toHaveBeenCalled();
+  expect(save).toHaveBeenCalled();
+  expect(user.deletedAt).toBeInstanceOf(Date);
+  expect(String(user.deletedBy)).toBe(String(user._id));
+  expect(user.deletionSource).toBe("SELF");
+  expect(remove).not.toHaveBeenCalled();
+});
 
 test("deleted users cannot log in or set up a password", async () => {
   vi.spyOn(User, "findOne").mockResolvedValue(deletedUser());
@@ -36,6 +59,6 @@ test("admin deletion updates the scoped user rather than removing the record", a
   const next = vi.fn();
   await deleteUser({ branchId: "branch", params: { id }, user: { _id: new Types.ObjectId(), role: "admin", permissions: ["users:roles:customer:view"] } } as any, res as any, next);
   expect(next).not.toHaveBeenCalled();
-  expect(update).toHaveBeenCalledWith(expect.objectContaining({ _id: id, deletedAt: null, branchIds: "branch" }), expect.objectContaining({ $set: expect.objectContaining({ deletedAt: expect.any(Date) }) }), { new: true });
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({ _id: id, deletedAt: null, branchIds: "branch" }), expect.objectContaining({ $set: expect.objectContaining({ deletedAt: expect.any(Date), deletedBy: expect.any(Types.ObjectId), deletionSource: "ADMIN" }) }), { new: true });
   expect(remove).not.toHaveBeenCalled();
 });

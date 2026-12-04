@@ -59,6 +59,7 @@ export interface IOrderReplacement {
 export interface IOrderStatusEntry {
   status: OrderStatus;
   at: Date;
+  actor?: Types.ObjectId | string;
 }
 
 export interface IOrderDriverLocation {
@@ -83,6 +84,7 @@ export interface IOrder extends Document {
   lockedBy?: Types.ObjectId | string | null;
   openingStatus?: { isOpen: boolean; nextOpeningAt: string | null; timeZone: string };
   user: Types.ObjectId | string;
+  createdBy?: Types.ObjectId | string;
   items: IOrderItem[];
   branchId: Types.ObjectId | string;
   currency?: Types.ObjectId | string;
@@ -148,6 +150,7 @@ const StatusEntrySchema = new Schema<IOrderStatusEntry>(
   {
     status: { type: String, required: true },
     at: { type: Date, default: Date.now },
+    actor: { type: Schema.Types.ObjectId, ref: "User" },
   },
   { _id: false }
 );
@@ -168,6 +171,7 @@ const OrderSchema = new Schema<IOrder>(
     lockedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     openingStatus: { isOpen: Boolean, nextOpeningAt: String, timeZone: String },
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User", immutable: true },
     items: { type: [OrderItemSchema], required: true },
     branchId: { type: Schema.Types.ObjectId, ref: "Branch", required: true, index: true },
     currency: { type: Schema.Types.ObjectId, ref: "Currency" },

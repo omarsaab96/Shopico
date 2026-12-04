@@ -59,6 +59,25 @@ const inputs = () => [
 ];
 const submit = (items = inputs(), paymentMethod: "WALLET" | "CASH_ON_DELIVERY" = "CASH_ON_DELIVERY", couponCodes?: string[]) => createOrder(userId, branchId, { address: "Test address", lat: 0, lng: 0, paymentMethod, items, couponCodes });
 
+test("checkout records the creator and preserves it after account deletion", async () => {
+  await submit();
+  const order = await Order.findOne({ user: userId }).orFail();
+  expect(String(order.createdBy)).toBe(String(userId));
+  expect(String(order.statusHistory[0].actor)).toBe(String(userId));
+  const staffId = new Types.ObjectId();
+  await Order.updateOne({ _id: order._id }, { $set: { cancellationUntil: new Date(0) } });
+  await updateOrderStatus(String(order._id), "CANCELLED", undefined, branchId, undefined, undefined, staffId);
+  const changed = await Order.findById(order._id).orFail();
+  expect(String(changed.statusHistory[changed.statusHistory.length - 1].actor)).toBe(String(staffId));
+  expect(changed.statusHistory[changed.statusHistory.length - 1].at).toBeInstanceOf(Date);
+  await User.updateOne({ _id: userId }, { $set: { deletedAt: new Date() } });
+  const stored = await Order.findById(order!._id).populate("createdBy").orFail();
+  expect(String((stored.createdBy as any)._id)).toBe(String(userId));
+  expect((stored.createdBy as any).deletedAt).toBeInstanceOf(Date);
+  await Order.updateOne({ _id: order!._id }, { $set: { createdBy: new Types.ObjectId() } });
+  expect(String((await Order.findById(order!._id).orFail()).createdBy)).toBe(String(userId));
+});
+
 test.each(["PROCESSING", "SHIPPING", "DELIVERED", "CANCELLED"] as const)("unapproved Sham Cash orders cannot move to %s", async status => {
   const order = await Order.create({ user: userId, branchId, status: "PENDING", paymentMethod: "SHAM_CASH", paymentStatus: "PENDING", subtotal: 100, deliveryFee: 0, deliveryDistanceKm: 0, total: 100, address: "Test", items: [{ product: piece._id, quantity: 1, price: 100 }] });
   await expect(updateOrderStatus(String(order._id), status, undefined, branchId)).rejects.toMatchObject({ status: 400, message: "Confirm the Sham Cash payment before moving this order out of pending" });

@@ -8,6 +8,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { useBranch } from "../context/BranchContext";
 
 const navItems = [
+  { to: "/account-activity", key: "accountActivity", label: "Account activity", permissions: [] },
   { to: "/", key: "dashboard", label: "Dashboard", permissions: ["dashboard:view"] },
   { to: "/products", key: "products", label: "Products", permissions: ["products:view"] },
   { to: "/categories", key: "categories", label: "Categories", permissions: ["categories:view"] },
@@ -60,7 +61,7 @@ const Layout = () => {
         </div>
         <nav>
           {navItems
-            .filter((item) => item.key === "notificationCampaigns" ? user?.role === "admin" || (["manager", "staff"].includes(user?.role || "") && canAny(...item.permissions)) : canAny(...item.permissions))
+            .filter((item) => item.key === "accountActivity" ? user?.role === "admin" : item.key === "notificationCampaigns" ? user?.role === "admin" || (["manager", "staff"].includes(user?.role || "") && canAny(...item.permissions)) : canAny(...item.permissions))
             .map((item) => (
               <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
                 {t(`nav.${item.key}`) || item.label}

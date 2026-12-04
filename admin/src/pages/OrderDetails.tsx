@@ -32,6 +32,7 @@ const orderDateTimeFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
+  second: "2-digit",
 });
 
 const formatDateTime = (value?: string) => {
@@ -614,6 +615,7 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
                 <div>
                   <strong>{tStatus(entry.status)}</strong>
                   <div className="muted">{formatDateTime(entry.at)}</div>
+                  <div className="muted">{typeof entry.actor === "string" ? entry.actor : entry.actor?.name || entry.actor?.email || t("unknownUser")}</div>
                 </div>
                 <StatusPill value={entry.status} />
               </div>
