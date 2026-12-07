@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate, authorize, requireAnyPermissions, requirePermissions } from "../middleware/auth";
 import {
   createUser,
+  exportUsers,
   deleteUser,
   getUserDetails,
   listUsers,
@@ -23,6 +24,7 @@ router.get(
   requireBranchContext,
   listUsers
 );
+router.post("/export", authenticate, authorize("admin", "manager", "staff"), requirePermissions("users:view"), requireBranchContext, exportUsers);
 router.post("/", authenticate, authorize("admin", "manager", "staff"), requirePermissions("users:view", "users:create"), requireBranchContext, createUser);
 router.put("/:id", authenticate, authorize("admin", "manager", "staff"), requirePermissions("users:view", "users:about:view", "users:about:manage"), requireBranchContext, updateUser);
 router.get(

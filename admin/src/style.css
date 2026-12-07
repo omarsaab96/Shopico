@@ -4535,3 +4535,61 @@ input[type="range"]::-moz-range-thumb {
 .campaign-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .campaign-history { overflow-x: auto; }
 @media (max-width: 650px) { .campaign-languages { grid-template-columns: 1fr; } }
+
+
+.users-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 16px;
+  margin-top: 12px;
+  border-top: 1px solid var(--gray-300);
+  font-size: 14px;
+}
+
+.users-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Users export dialog */
+.users-export-modal .modal-header {
+  padding: 18px 22px;
+  align-items: center;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--gray-300);
+}
+.users-export-modal .modal-header h3 { margin: 0; font-size: 18px; }
+.users-export-body { display: grid; gap: 20px; padding: 22px; }
+.users-export-hint { margin: 0; font-size: 14px; line-height: 1.6; color: var(--gray-600); }
+.users-export-section { min-width: 0; margin: 0; padding: 0; border: 0; }
+.users-export-section legend { margin-bottom: 10px; padding: 0; font-size: 14px; font-weight: 650; color: var(--text-primary); }
+.users-export-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.users-export-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+}
+.users-export-option:hover { background: var(--bg-page); border-color: var(--gray-500); }
+.users-export-option:has(input:checked) { border-color: var(--orange-500); background: color-mix(in srgb, var(--orange-500) 8%, var(--bg-card)); }
+.users-export-option:has(input:focus-visible) { outline: 2px solid var(--orange-500); outline-offset: 2px; }
+.users-export-option input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: var(--orange-600); }
+.users-export-section:disabled .users-export-option { opacity: .6; cursor: wait; }
+.users-export-modal .modal-actions { padding: 16px 22px; background: var(--bg-page); }
+@media (max-width: 420px) {
+  .users-export-body { padding: 16px; gap: 16px; }
+  .users-export-modal .modal-header, .users-export-modal .modal-actions { padding: 14px 16px; }
+  .users-export-options { grid-template-columns: minmax(0, 1fr); }
+}

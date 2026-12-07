@@ -1,3 +1,5 @@
+import * as XLSX from "xlsx";
+import { z } from "zod";
 import { catchAsync } from "../utils/catchAsync";
 import bcrypt from "bcryptjs";
 import { User } from "../models/User";
@@ -52,10 +54,18 @@ const canCreateOrAssignRole = (req: any, role?: UserRole) => {
 
 export const listUsers = catchAsync(async (req, res) => {
   const { q, role } = req.query as { q?: string; role?: string };
+  // Existing selectors use the array response; the users page opts into pagination.
+  const paginated = req.query.page !== undefined;
+  const positiveInteger = (value: unknown, fallback: number) => {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 ? number : fallback;
+  };
+  const requestedPage = positiveInteger(req.query.page, 1);
+  const limit = Math.min(100, positiveInteger(req.query.limit, 25));
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
   const filter: Record<string, unknown> = getScopedUserFilter(req, { branchIds: req.branchId });
   if (role) {
-    if (!canViewRole(req, role as UserRole)) return sendSuccess(res, []);
+    if (!canViewRole(req, role as UserRole)) return sendSuccess(res, paginated ? { users: [], total: 0, page: 1, limit } : []);
     filter.role = role;
   }
   if (q) {
@@ -64,8 +74,67 @@ export const listUsers = catchAsync(async (req, res) => {
       { email: { $regex: q, $options: "i" } },
     ];
   }
-  const users = await User.find(filter).select("-password -passwordSetupToken -passwordSetupExpires").sort({ createdAt: -1 });
+  if (paginated) {
+    const total = await User.countDocuments(filter);
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / limit)));
+    const users = await User.find(filter).select("-password -passwordSetupToken -passwordSetupExpires")
+      .sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit);
+    return sendSuccess(res, { users, total, page, limit });
+  }
+  const users = await User.find(filter).select("-password -passwordSetupToken -passwordSetupExpires").sort({ createdAt: -1, _id: -1 });
   sendSuccess(res, users);
+});
+
+const exportFields = ["name", "email", "phone", "role", "membershipLevel", "points", "createdAt"] as const;
+const exportSchema = z.object({
+  fields: z.array(z.enum(exportFields)).min(1).max(exportFields.length),
+  roles: z.array(z.enum(["customer", "staff", "manager", "driver", "admin"])).min(1).max(5),
+  lang: z.enum(["en", "ar"]),
+  q: z.string().max(200).optional(),
+});
+
+export const exportUsers = catchAsync(async (req, res) => {
+  const parsed = exportSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: "Invalid export options" });
+  if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
+  const { roles, lang, q } = parsed.data;
+  const fields = [...new Set(parsed.data.fields)];
+  const visibleRoles = getVisibleUserRoles(req);
+  if (roles.some((role) => role === "admin" || !visibleRoles.includes(role))) {
+    return res.status(403).json({ success: false, message: "Cannot export this type of user" });
+  }
+  const filter: Record<string, unknown> = getScopedUserFilter(req, { branchIds: req.branchId });
+  filter.role = { $in: roles };
+  if (q?.trim()) {
+    const escaped = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }];
+  }
+  const users = await User.find(filter).select([...fields, "phoneCountryCode"].join(" ")).sort({ createdAt: -1 }).lean();
+  const labels = lang === "ar"
+    ? { name: "الاسم", email: "البريد الإلكتروني", phone: "الهاتف", role: "الدور", membershipLevel: "مستوى العضوية", points: "النقاط", createdAt: "تاريخ التسجيل" }
+    : { name: "Name", email: "Email", phone: "Phone", role: "Role", membershipLevel: "Membership Level", points: "Points", createdAt: "Registration date" };
+  const roleLabels = lang === "ar"
+    ? { customer: "عميل", staff: "موظف", manager: "مدير", driver: "سائق", admin: "مسؤول" }
+    : { customer: "Customer", staff: "Staff", manager: "Manager", driver: "Driver", admin: "Admin" };
+  const levels: Record<string, string> = lang === "ar"
+    ? { none: "بدون عضوية", silver: "فضي", gold: "ذهبي", platinum: "بلاتيني", diamond: "ماسي" }
+    : { none: "No membership", silver: "Silver", gold: "Gold", platinum: "Platinum", diamond: "Diamond" };
+  const rows = users.map((user) => fields.map((field) => {
+    if (field === "role") return roleLabels[user.role];
+    if (field === "phone") return user.phone ? `${user.phoneCountryCode || ""}${user.phone}` : "";
+    if (field === "membershipLevel") return levels[(user.membershipLevel || "none").toLowerCase()] || user.membershipLevel;
+    if (field === "createdAt") return user.createdAt ? new Date(user.createdAt).toLocaleString(lang === "ar" ? "ar-SY" : "en-GB") : "";
+    return user[field] ?? "";
+  }));
+  const sheet = XLSX.utils.aoa_to_sheet([fields.map((field) => labels[field]), ...rows]);
+  sheet["!cols"] = fields.map((field) => ({ wch: field === "email" ? 35 : 24 }));
+  const workbook = XLSX.utils.book_new();
+  workbook.Workbook = { Views: [{ RTL: lang === "ar" }] };
+  XLSX.utils.book_append_sheet(workbook, sheet, lang === "ar" ? "المستخدمون" : "Users");
+  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", 'attachment; filename="users.xlsx"');
+  res.send(buffer);
 });
 
 export const getUserDetails = catchAsync(async (req, res) => {

@@ -1,6 +1,6 @@
 import { confirmAction } from "../utils/confirmation";
 import ModalSurface from "../components/ModalSurface";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Card from "../components/Card";
 import api, { createUser, deleteUser, updateUser, updateUserBranches, updateUserPermissions } from "../api/client";
 import type { ApiUser, Currency } from "../types/api";
@@ -9,6 +9,9 @@ import { usePermissions } from "../hooks/usePermissions";
 import { useAuth } from "../context/AuthContext";
 import { PERMISSION_GROUPS } from "../constants/permissions";
 import { useBranch } from "../context/BranchContext";
+import { normalizeUserPage } from "../utils/userPagination";
+
+type UserFilters = { q?: string; role?: string };
 
 interface UserDetails {
   user: ApiUser;
@@ -23,6 +26,9 @@ const USER_BRANCHES_VIEW_PERMISSIONS = ["users:branches:view"] as const;
 const USER_PERMISSIONS_VIEW_PERMISSIONS = ["users:permissions:view"] as const;
 const PUBLIC_ADMIN_URL = import.meta.env.VITE_PUBLIC_ADMIN_URL || "https://admin.shopico-sy.com";
 
+const EXPORT_FIELDS = ["name", "email", "phone", "role", "membershipLevel", "points", "createdAt"] as const;
+type ExportField = typeof EXPORT_FIELDS[number];
+
 const ROLE_ORDER: ApiUser["role"][] = ["customer", "staff", "manager", "driver", "admin"];
 const PERMISSION_CONTROLLED_ROLE_ORDER: ApiUser["role"][] = ["customer", "staff", "manager", "driver"];
 const CREATE_ROLE_ORDER: ApiUser["role"][] = ["customer", "staff", "manager", "driver"];
@@ -31,12 +37,24 @@ const viewRolePermission = (role: ApiUser["role"]) => `users:roles:${role}:view`
 const createRolePermission = (role: ApiUser["role"]) => `users:roles:${role}:create`;
 
 const UsersPage = () => {
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFields, setExportFields] = useState<ExportField[]>(["name", "email", "phone", "role"]);
+  const [exportRoles, setExportRoles] = useState<ApiUser["role"][]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [selected, setSelected] = useState<UserDetails | null>(null);
   const [activeDetailTab, setActiveDetailTab] = useState<"about" | "ledger" | "branches" | "permissions">("about");
   const [activeCreateTab, setActiveCreateTab] = useState<"about" | "branches" | "permissions">("about");
   const [loading, setLoading] = useState("");
   const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [appliedFilters, setAppliedFilters] = useState<UserFilters>({});
+  const listRequest = useRef(0);
+  const pageSize = 25;
+  const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
   const [permissionsDraft, setPermissionsDraft] = useState<string[]>([]);
   const [permissionsSaving, setPermissionsSaving] = useState(false);
   const [permissionsError, setPermissionsError] = useState("");
@@ -92,10 +110,39 @@ const UsersPage = () => {
     ...(currentUser?.role === "admin" ? (["admin"] as ApiUser["role"][]) : []),
   ];
   const filterRoleOptions = visibleRoleOptions;
+  const exportRoleOptions = visibleRoleOptions.filter((role) => role !== "admin");
   const createRoleOptions = CREATE_ROLE_ORDER.filter((role) => can(createRolePermission(role)));
   const editRoleOptions = ROLE_ORDER.filter((role) => role === selected?.user?.role || createRoleOptions.includes(role));
   const defaultCreateRole = createRoleOptions[0] || "customer";
   const canOpenCreateUser = canCreateUsers && createRoleOptions.length > 0;
+
+  const closeExportModal = () => {
+    if (!exporting) setShowExportModal(false);
+  };
+
+  const downloadUsers = async () => {
+    if (exporting || !exportFields.length || !exportRoles.length) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      const response = await api.post("/users/export", {
+        fields: exportFields, roles: exportRoles, lang, q: searchTerm.trim() || undefined,
+      }, { responseType: "blob" });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${t("titles.users")}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setShowExportModal(false);
+    } catch {
+      setExportError(t("usersExport.error"));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const getCurrencySymbol = (currency?: Currency | string) => {
     if (!currency || typeof currency === "string") return "SYP";
@@ -129,20 +176,33 @@ const UsersPage = () => {
     role: roleFilter || undefined,
   });
 
-  const loadUsers = async () => {
+  const loadUsers = async (targetPage = page, filters = appliedFilters) => {
+    const requestId = ++listRequest.current;
     setListLoading(true);
+    setListError(false);
     try {
-      const res = await api.get<{ data: ApiUser[] }>("/users", { params: getFilterParams() });
-      setUsers(res.data.data);
+      const res = await api.get<{ data: unknown }>("/users", {
+        params: { ...filters, page: targetPage, limit: pageSize },
+      });
+      if (requestId !== listRequest.current) return;
+      const data = normalizeUserPage(res.data.data, targetPage, pageSize);
+      setUsers(data.users);
+      setTotalUsers(data.total);
+      setPage(data.page);
+      setAppliedFilters(filters);
+    } catch {
+      if (requestId === listRequest.current) setListError(true);
     } finally {
-      setListLoading(false);
+      if (requestId === listRequest.current) setListLoading(false);
     }
   };
 
   useEffect(() => {
-    if (!selectedBranchId) return;
-    if (!canViewUsersPage) return;
-    loadUsers();
+    setUsers([]);
+    setTotalUsers(0);
+    setPage(1);
+    if (selectedBranchId && canViewUsersPage) loadUsers(1);
+    return () => { ++listRequest.current; };
   }, [selectedBranchId, canViewUsersPage]);
 
   useEffect(() => {
@@ -417,13 +477,13 @@ const UsersPage = () => {
 
   return (
     <div className="grid">
-      <Card title={t("titles.users")} subTitle={`(${users.length})`}>
+      <Card title={t("titles.users")} subTitle={`(${totalUsers.toLocaleString(lang)})`}>
         <div className="page-header" style={{ padding: 0, marginBottom: 12 }}>
           <form
             className="filters"
             onSubmit={(e) => {
               e.preventDefault();
-              loadUsers();
+              loadUsers(1, getFilterParams());
             }}
           >
             <input
@@ -447,17 +507,28 @@ const UsersPage = () => {
               onClick={() => {
                 setSearchTerm("");
                 setRoleFilter("");
-                loadUsers();
+                loadUsers(1, {});
               }}
             >
               {t("clear")}
             </button>
           </form>
+          <div style={{ display: "flex", gap: 10 }}>
+          {canViewUsersPage && (
+            <button className="ghost-btn" type="button" disabled={!exportRoleOptions.length} onClick={() => {
+              setExportRoles(roleFilter ? exportRoleOptions.filter((role) => role === roleFilter) : exportRoleOptions);
+              setExportError("");
+              setShowExportModal(true);
+            }}>
+              {t("usersExport.title")}
+            </button>
+          )}
           {canOpenCreateUser && (
             <button className="primary" type="button" onClick={openCreateModal}>
               {t("addUser")}
             </button>
           )}
+          </div>
         </div>
         <table className="table">
           <thead>
@@ -497,9 +568,68 @@ const UsersPage = () => {
                 </td>
               </tr>
             ))}
+            {!listLoading && !listError && users.length === 0 && (
+              <tr><td colSpan={5} className="muted">{t("noResults")}</td></tr>
+            )}
           </tbody>
         </table>
+        {listError && <p role="alert" className="error">{t("usersPagination.error")} <button className="ghost-btn" type="button" onClick={() => loadUsers()}>{t("usersPagination.retry")}</button></p>}
+        <nav className="users-pagination" aria-label={t("usersPagination.label")}>
+          <span className="muted" aria-live="polite">
+            {t("usersPagination.summary")
+              .replace("{from}", (totalUsers ? (page - 1) * pageSize + 1 : 0).toLocaleString(lang))
+              .replace("{to}", Math.min(page * pageSize, totalUsers).toLocaleString(lang))
+              .replace("{total}", totalUsers.toLocaleString(lang))}
+          </span>
+          <div className="users-pagination-controls">
+            <button className="ghost-btn" type="button" disabled={listLoading || page <= 1} onClick={() => loadUsers(page - 1)}>{t("usersPagination.previous")}</button>
+            <span>{page.toLocaleString(lang)} / {totalPages.toLocaleString(lang)}</span>
+            <button className="ghost-btn" type="button" disabled={listLoading || page >= totalPages} onClick={() => loadUsers(page + 1)}>{t("next")}</button>
+          </div>
+        </nav>
       </Card>
+      {showExportModal && (
+        <div className="modal-backdrop" onClick={closeExportModal}>
+          <ModalSurface className="modal users-export-modal" style={{ width: 600 }} dir={lang === "ar" ? "rtl" : "ltr"} aria-labelledby="users-export-title" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") closeExportModal(); }}>
+            <div className="modal-header">
+              <h3 id="users-export-title">{t("usersExport.title")}</h3>
+              <button className="ghost-btn" type="button" disabled={exporting} onClick={closeExportModal}>{t("close")}</button>
+            </div>
+            <div className="users-export-body">
+            <p className="muted users-export-hint">{t("usersExport.hint")}</p>
+            <fieldset className="users-export-section" disabled={exporting}>
+              <legend>{t("usersExport.fields")}</legend>
+              <div className="users-export-options">
+              {EXPORT_FIELDS.map((field) => (
+                <label key={field} className="users-export-option">
+                  <input type="checkbox" checked={exportFields.includes(field)} onChange={(event) => setExportFields((previous) => event.target.checked ? [...previous, field] : previous.filter((item) => item !== field))} />
+                  {t(field === "createdAt" ? "usersExport.createdAt" : field)}
+                </label>
+              ))}
+              </div>
+            </fieldset>
+            <fieldset className="users-export-section" disabled={exporting}>
+              <legend>{t("usersExport.roles")}</legend>
+              <div className="users-export-options">
+              {exportRoleOptions.map((role) => (
+                <label key={role} className="users-export-option">
+                  <input type="checkbox" checked={exportRoles.includes(role)} onChange={(event) => setExportRoles((previous) => event.target.checked ? [...previous, role] : previous.filter((item) => item !== role))} />
+                  {t(`role.${role}`)}
+                </label>
+              ))}
+              </div>
+            </fieldset>
+            {exportError && <p role="alert" className="error">{exportError}</p>}
+            </div>
+            <div className="modal-actions">
+              <button className="ghost-btn" type="button" disabled={exporting} onClick={closeExportModal}>{t("cancel")}</button>
+              <button className="primary" type="button" disabled={exporting || !exportFields.length || !exportRoles.length} onClick={downloadUsers}>
+                {t(exporting ? "usersExport.generating" : "usersExport.download")}
+              </button>
+            </div>
+          </ModalSurface>
+        </div>
+      )}
       {selected && (
         <div className="modal-backdrop" onClick={closeDetails}>
           <ModalSurface className="modal user-details-modal" onClick={(e) => e.stopPropagation()}>
