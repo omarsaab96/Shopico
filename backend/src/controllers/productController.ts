@@ -548,7 +548,7 @@ export const previewProductsImport = catchAsync(async (req: AuthRequest, res) =>
   );
 
   const { decisions, created, updated, skipped } = decideImportActions(entries, existingMap);
-  const preview = decisions.slice(0, 50);
+  const preview = decisions;
   sendSuccess(res, { preview, created, updated, skipped, total: entries.length });
 });
 

@@ -100,6 +100,8 @@ const ProductsPage = () => {
   const [importResult, setImportResult] = useState<{ created: number; updated: number; skipped: number; total: number } | null>(null);
   const [importDragActive, setImportDragActive] = useState(false);
   const [importShowOnlyChanges, setImportShowOnlyChanges] = useState(true);
+  const [importVisibleRows, setImportVisibleRows] = useState(100);
+  useEffect(() => { setImportVisibleRows(100); }, [importFile, importShowOnlyChanges]);
   const [importPreview, setImportPreview] = useState<{
     preview: {
       barcode: string;
@@ -394,13 +396,13 @@ const ProductsPage = () => {
     setImportError("");
     setImportPreviewProgress(0);
     setImportPreviewLoaded(0);
-    setImportPreviewTotal(0);
+    setImportPreviewTotal(file.size);
     setImportPreviewStage("upload");
     try {
       const preview = await previewProductsImport(file, controller.signal, ({ percent, loaded, total }) => {
         setImportPreviewProgress(Math.min(70, Math.round(percent * 0.7)));
-        setImportPreviewLoaded(loaded);
-        setImportPreviewTotal(total);
+        setImportPreviewLoaded(Math.min(file.size, Math.round(file.size * loaded / total)));
+        setImportPreviewTotal(file.size);
         if (percent >= 100) {
           setImportPreviewStage("processing");
         }
@@ -654,7 +656,7 @@ const ProductsPage = () => {
     if (action === "update") {
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 13a6 6 0 0 0 10.95 3.1 1 1 0 1 1 1.7 1.05A8 8 0 1 1 6 9.6V7a1 1 0 0 1 2 0v4a1 1 0 0 1-1 1H3a1 1 0 1 1 0-2h3.6A6 6 0 0 0 6 13zM18 11a6 6 0 0 0-10.95-3.1 1 1 0 1 1-1.7-1.05A8 8 0 1 1 18 14.4V17a1 1 0 1 1-2 0v-4a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2h-3.6A6 6 0 0 0 18 11z" />
+          <path d="M16.9 3.3a2.4 2.4 0 0 1 3.4 3.4l-1.4 1.4-3.4-3.4 1.4-1.4zM14.1 6.1l3.8 3.8-9.7 9.7-4.7.9.9-4.7 9.7-9.7z" />
         </svg>
       );
     }
@@ -1854,7 +1856,7 @@ const ProductsPage = () => {
                       <div className="import-file-details">
                         <div>
                           <div className="import-file-name">{importFile.name || "FileName"}</div>
-                          <div className="import-file-size">{formatFileSize(importFile.size) || "0.00"}</div>
+                          {!importPreviewLoading && <div className="import-file-size">{formatFileSize(importFile.size) || "0.00"}</div>}
                         </div>
                         <div className="import-file-actions">
                           {importPreviewLoading ? (
@@ -1871,7 +1873,7 @@ const ProductsPage = () => {
                                       : `${t("upload") || "Uploading"}...`}
                                   </div>
 
-                                  {importPreviewTotal > 0 && (
+                                  {importPreviewStage === "upload" && importPreviewTotal > 0 && (
                                     <div className="muted import-progress-meta">
                                       {formatFileSize(importPreviewLoaded)} / {formatFileSize(importPreviewTotal)}
                                     </div>
@@ -1951,7 +1953,7 @@ const ProductsPage = () => {
                 {importError && <div className="error">{importError}</div>}
                 {importPreview && !importPreviewLoading && (
                   <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                    <div className="import-preview-heading">
                       <div>
                         <div className="modal-title">
                           {t("importPreviewSummaryPrefix")}
@@ -1978,22 +1980,40 @@ const ProductsPage = () => {
                         </label>
                       </div>
                     </div>
-                    <table className="table" style={{ marginTop: 10, minWidth: '60vw' }}>
+                    <div className="import-preview-scroll" role="region" aria-label={t("importPreviewSummaryPrefix")} tabIndex={0}
+                      onScroll={(event) => {
+                        const container = event.currentTarget;
+                        if (container.scrollHeight - container.scrollTop - container.clientHeight < 200) {
+                          setImportVisibleRows((count) => Math.min(count + 100, importPreview.preview.length));
+                        }
+                      }}>
+                    <table className="table import-preview-table">
+                      <colgroup>
+                        <col className="import-col-action" />
+                        <col className="import-col-code" />
+                        <col className="import-col-barcode" />
+                        <col />
+                        <col className="import-col-unit" />
+                        <col className="import-col-price" />
+                        <col className="import-col-availability" />
+                        <col className="import-col-change" />
+                      </colgroup>
                       <thead>
                         <tr>
-                          <th style={{ width: '50px' }}></th>
+                          <th></th>
                           <th>{t("productCode")}</th>
                           <th>{t("originalBarcode")}</th>
-                          <th style={{ width: '40%' }}>{t("name")}</th>
+                          <th>{t("name")}</th>
                           <th>{t("unit")}</th>
-                          <th style={{ width: '10%' }}>{t("price")}</th>
-                          <th style={{ width: '20%' }}>{t("availability")}</th>
-                          <th style={{ width: 'calc(30% - 50px)' }}>{t("change")}</th>
+                          <th>{t("price")}</th>
+                          <th>{t("availability")}</th>
+                          <th>{t("change")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {importPreview.preview
                           .filter((row) => (importShowOnlyChanges ? row.action !== "skip" : true))
+                          .slice(0, importVisibleRows)
                           .map((row, idx) => (
                             <tr key={`${row.barcode}-${idx}`}>
                               <td>
@@ -2001,9 +2021,9 @@ const ProductsPage = () => {
                                   {renderImportActionIcon(row.action)}
                                 </span>
                               </td>
-                              <td>{row.barcode}</td>
-                              <td>{renderDiff(row.originalBarcode || "-", row.previousOriginalBarcode || "-")}</td>
-                              <td>{renderDiff(row.name, row.previousName)}</td>
+                              <td className="import-identifier">{row.barcode}</td>
+                              <td className="import-identifier">{renderDiff(row.originalBarcode || "-", row.previousOriginalBarcode || "-")}</td>
+                              <td className="import-product-name" dir="auto">{renderDiff(row.name, row.previousName)}</td>
                               <td>{row.reason === "invalid_unit" ? row.sourceUnit || "-" : renderDiff(unitLabel(row, lang === "ar"), row.previousUnit ? unitLabel({ unit: row.previousUnit, unitLabel: row.previousUnitLabel }, lang === "ar") : undefined)}</td>
                               <td>{renderPriceDiff(row.price, row.previousPrice)}</td>
                               <td>{renderAvailabilityDiff(row.hasStock, row.previousHasStock)}</td>
@@ -2012,6 +2032,7 @@ const ProductsPage = () => {
                           ))}
                       </tbody>
                     </table>
+                    </div>
                   </>
                 )}
                 {importResult && (

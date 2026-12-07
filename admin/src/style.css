@@ -1989,9 +1989,9 @@ nav::-webkit-scrollbar {
 }
 
 .import-change-badge.update {
-  background: rgba(37, 99, 235, 0.12);
-  border-color: rgba(37, 99, 235, 0.3);
-  color: #1d4ed8;
+  background: rgba(217, 119, 6, 0.1);
+  border-color: rgba(217, 119, 6, 0.25);
+  color: #b45309;
 }
 
 .import-change-badge.skip {
@@ -4593,4 +4593,98 @@ input[type="range"]::-moz-range-thumb {
   .users-export-body { padding: 16px; gap: 16px; }
   .users-export-modal .modal-header, .users-export-modal .modal-actions { padding: 14px 16px; }
   .users-export-options { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* Import previews keep identifiers intact and reserve flexible space for names. */
+.modal.import-modal {
+  width: min(1200px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+.import-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.import-preview-scroll {
+  max-width: 100%;
+  max-height: 56vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: 14px;
+  border: 1px solid var(--gray-300);
+  border-radius: 10px;
+}
+.import-preview-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  margin: 0;
+}
+.import-preview-table .import-col-action { width: 4%; }
+.import-preview-table .import-col-code { width: 10%; }
+.import-preview-table .import-col-barcode { width: 14%; }
+.import-preview-table .import-col-unit { width: 7%; }
+.import-preview-table .import-col-price { width: 8%; }
+.import-preview-table .import-col-availability { width: 11%; }
+.import-preview-table .import-col-change { width: 14%; }
+.import-preview-table th,
+.import-preview-table td {
+  padding: 2px 10px;
+  vertical-align: middle;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.5;
+}
+.import-preview-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--gray-100);
+  font-size: 11px;
+  white-space: normal;
+}
+.import-preview-table .import-identifier {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.import-preview-table .import-product-name {
+  overflow-wrap: anywhere;
+}
+.import-preview-table .import-diff {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+.import-preview-table .import-old {
+  font-size: 11px;
+  text-decoration: line-through;
+}
+.import-preview-table .import-arrow { display: none; }
+.import-preview-table .import-new { font-weight: 600; }
+.import-preview-table .import-change-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+@media (max-width: 900px) {
+  .import-preview-table th,
+  .import-preview-table td {
+    padding: 10px 5px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .import-preview-table .import-identifier {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+  }
+  .import-preview-table .import-change-badge { width: 20px; height: 20px; }
 }
