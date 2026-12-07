@@ -4,7 +4,7 @@ import type { DeliveryPricing } from "../lib/deliveryPricing";
 import StoreClosedNotice, { type OpeningStatus } from "../components/StoreClosedNotice";
 import { TextInput } from "../components/TextInput";
 import { roundAmount } from "../lib/productUnits";
-import { useFocusEffect, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
 import Button from "../components/Button";
@@ -256,6 +256,8 @@ export default function Checkout() {
       setOrderError(error?.response?.data?.message || error?.message || t("deliveryEstimateFailed"));
     } finally { setSubmitting(false); }
   };
+
+  if (!user) return <Redirect href="/auth/register" />;
 
   return (
     <Screen>

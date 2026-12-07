@@ -1383,7 +1383,7 @@ function Home() {
                   decelerationRate="fast"
                   keyboardShouldPersistTaps="handled"
                   keyExtractor={(p, idx) => `${p._id}-${idx}`}
-                  contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: 16 }}
+                  contentContainerStyle={{ paddingTop: 16, paddingBottom: user ? 16 : 100, paddingHorizontal: 16 }}
                   columnWrapperStyle={styles.productRow}
                   ListHeaderComponent={renderHeader()}
                   onScroll={Animated.event(
@@ -1444,7 +1444,7 @@ function Home() {
                               style={styles.productPressable}
                               activeOpacity={0.8}
                             >
-                              {item.isPromoted && item.promoPrice !== undefined && item.price > 0 ? (
+                              {user && item.isPromoted && item.promoPrice !== undefined && item.price > 0 ? (
                                 <Text style={styles.promoBadge}>
                                   {Math.round((1 - item.promoPrice / (item.useMarketValue ? item.marketValue : item.price)) * 100)}% {t("off") ?? "off"}
                                 </Text>
@@ -1537,7 +1537,7 @@ function Home() {
                                 })()}
                               </View>
 
-                              <View style={styles.priceRow}>
+                              {Boolean(user) && <View style={styles.priceRow}>
                                 <Money style={[
                                   styles.productPrice,
                                   item.isPromoted && { color: palette.accent }
@@ -1549,7 +1549,7 @@ function Home() {
                                 {item.isPromoted && item.promoPrice !== undefined &&
                                   <Money style={styles.productOldPrice} amount={item.useMarketValue ? item.marketValue * quantityStep(item) : item.price * quantityStep(item)} currency={selectedCurrency} />
                                 }
-                              </View>
+                              </View>}
 
                               <Text style={styles.productName} numberOfLines={2}>
                                 {item.name}

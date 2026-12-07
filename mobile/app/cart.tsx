@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 import ReplacementPreference from "../components/ReplacementPreference";
 import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
 import type { DeliveryPricing } from "../lib/deliveryPricing";
@@ -134,7 +135,7 @@ const CartItemRow = memo(function CartItemRow({ item, currency: selectedCurrency
   );
 });
 
-export default function CartScreen() {
+function CartScreen() {
   const router = useRouter();
   const { checkout: checkoutRequest, couponCode: requestedCouponCode } = useLocalSearchParams<{ checkout?: string; couponCode?: string }>();
   const pendingRewardCoupon = useRef("");
@@ -2301,3 +2302,18 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean) =>
       fontWeight: '700'
     }
   });
+
+
+export default function CustomerCartScreen() {
+  const { user, loading } = useAuth();
+  const { palette } = useTheme();
+  const { isRTL } = useI18n();
+  const router = useRouter();
+  if (loading) return null;
+  if (!user) return <Screen><View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 16, padding: 24 }}>
+    <Feather name="lock" size={28} color={palette.accent} />
+    <Text style={{ color: palette.text, textAlign: "center", fontSize: 18, lineHeight: 26 }}>{isRTL ? "\u0623\u0646\u0634\u0626 \u062d\u0633\u0627\u0628\u0627\u064b \u0644\u0631\u0624\u064a\u0629 \u0627\u0644\u0623\u0633\u0639\u0627\u0631" : "Create an account to see prices"}</Text>
+    <TouchableOpacity onPress={() => router.push("/auth/register")} style={{ backgroundColor: palette.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 14 }}><Text style={{ color: "#fff", fontWeight: "800" }}>{isRTL ? "\u0625\u0646\u0634\u0627\u0621 \u062d\u0633\u0627\u0628" : "Create an account"}</Text></TouchableOpacity>
+  </View></Screen>;
+  return <CartScreen />;
+}

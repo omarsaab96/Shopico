@@ -30,6 +30,7 @@ export default function TabsLayout() {
     orders: "list",
     profile: "user",
     driver: "truck",
+    scan: "maximize",
   };
 
   const screenOptions = useMemo(
@@ -76,11 +77,12 @@ export default function TabsLayout() {
 
   const staffScreens: TabScreen[] = [
     { name: "store", label: t("home"), icon: tabIcons.store },
+    { name: "scan", label: isRTL ? "\u0645\u0633\u062d" : "Scan", icon: tabIcons.scan },
     { name: "profile", label: t("profile"), icon: tabIcons.profile },
   ];
   const isStaff = user?.role === "staff";
   const screens = isStaff ? staffScreens : canDeliver ? driverScreens : customerScreens;
-  const hiddenScreens = isStaff ? ["cart", "orders", "driver"] : canDeliver ? ["cart", "orders"] : ["driver"];
+  const hiddenScreens = isStaff ? ["cart", "orders", "driver"] : canDeliver ? ["cart", "orders", "scan"] : ["driver", "scan"];
 
   const orderedScreens = isRTL ? [...screens].reverse() : screens;
 

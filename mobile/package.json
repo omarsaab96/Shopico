@@ -22,6 +22,7 @@
     "@shopify/react-native-skia": "2.2.12",
     "axios": "^1.13.2",
     "expo": "~54.0.31",
+    "expo-camera": "~17.0.10",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "^18.0.12",
     "expo-dev-client": "~6.0.20",

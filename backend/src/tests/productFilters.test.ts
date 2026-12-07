@@ -211,3 +211,23 @@ test("category pagination preserves legacy lists, branch scope, counts, and page
   expect(second.items[0].productCount).toBe(1);
   expect(new Set([...first.items, ...second.items].map(item => String(item._id))).size).toBe(23);
 });
+
+
+test("barcode scanning matches actual, legacy, and variant barcodes with branch isolation", async () => {
+  await Product.create({ branchId, barcode: "scan-code", originalBarcode: "0012345678905", name: "Hidden barcode product", price: 5, isPublic: false, isAvailable: false });
+  await Product.create({ branchId: new Types.ObjectId(), barcode: "other-code", originalBarcode: "0012345678905", name: "Other branch scan", price: 5 });
+  await Product.create({ branchId, barcode: "variant-parent", name: "Variant barcode product", price: 5, variants: [{ barcode: "VAR-001", attributes: { size: "Large" } }] });
+  const run = async (barcode: string) => {
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+    const next = vi.fn();
+    await listProductsAdminPaginated({ branchId: String(branchId), query: { barcode, includeUnavailable: "true", limit: "20" } } as unknown as Request, res as unknown as Response, next);
+    expect(next).not.toHaveBeenCalled();
+    return res.json.mock.calls[0][0].data;
+  };
+  expect(names((await run("0012345678905")).items)).toEqual(["Hidden barcode product"]);
+  expect(names((await run("012345678905")).items)).toEqual(["Hidden barcode product"]);
+  expect(names((await run("scan-code")).items)).toEqual(["Hidden barcode product"]);
+  expect(names((await run("VAR-001")).items)).toEqual(["Variant barcode product"]);
+  expect((await run("scan")).total).toBe(0);
+  expect((await run("missing")).total).toBe(0);
+});

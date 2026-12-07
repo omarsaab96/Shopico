@@ -26,7 +26,7 @@
       ],
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "Allow access to your camera to take profile pictures",
+        "NSCameraUsageDescription": "Allow Shopico to use your camera for profile pictures and scanning product barcodes.",
         "NSPhotoLibraryUsageDescription": "Allow access to your photos to choose a profile picture",
         "NSLocationWhenInUseUsageDescription": "Shopico uses your location to provide location-based features such as free delivery and rewards.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Shopico uses your location in the background so customers can track active deliveries.",
@@ -66,7 +66,8 @@
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -89,6 +90,14 @@
           "isIosBackgroundLocationEnabled": true,
           "locationWhenInUsePermission": "Shopico uses your location to provide location-based features such as free delivery and rewards.",
           "locationAlwaysAndWhenInUsePermission": "Shopico uses your location in the background so customers can track active deliveries."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Shopico to use your camera for profile pictures and scanning product barcodes.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ]
     ],

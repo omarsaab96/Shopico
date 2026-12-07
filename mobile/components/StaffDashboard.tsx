@@ -1,3 +1,4 @@
+import StaffSearchResults from "./StaffSearchResults";
 import { useFocusEffect, useRouter } from "expo-router";
 import { BottomSheetModal, BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
 import HomeHeader from "./HomeHeader";
@@ -7,7 +8,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TextInput, T
 import Feather from "@expo/vector-icons/Feather";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "./Text";
-import api from "../lib/api";
+import api, { getBranchId, setBranchId as persistBranchId } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import { useI18n } from "../lib/i18n";
@@ -51,10 +52,12 @@ export default function StaffDashboard() {
     const controller = new AbortController();
     setBranchesLoading(true);
     setBranchError(false);
-    api.get("/branches/me", { signal: controller.signal }).then(res => {
+    api.get("/branches/me", { signal: controller.signal }).then(async res => {
       const assigned: Branch[] = res.data.data || [];
+      const saved = await getBranchId();
+      if (controller.signal.aborted) return;
       setBranches(assigned);
-      setBranchId(current => assigned.some(branch => branch._id === current) ? current : assigned[0]?._id || "");
+      setBranchId(current => assigned.some(branch => branch._id === current) ? current : assigned.find(branch => branch._id === saved)?._id || assigned[0]?._id || "");
     }).catch(() => { if (!controller.signal.aborted) setBranchError(true); })
       .finally(() => { if (!controller.signal.aborted) setBranchesLoading(false); });
     return () => controller.abort();
@@ -66,12 +69,12 @@ export default function StaffDashboard() {
     const controller = new AbortController();
     setCategoryError(false);
     setCategoriesLoading(true);
-    api.get("/categories/staff/catalog", { params: { q: query || undefined }, headers: { "x-branch-id": branchId }, signal: controller.signal })
+    api.get("/categories/staff/catalog", { params: {}, headers: { "x-branch-id": branchId }, signal: controller.signal })
       .then(res => setCategories(res.data.data || []))
       .catch(() => { if (!controller.signal.aborted) setCategoryError(true); })
       .finally(() => { if (!controller.signal.aborted) setCategoriesLoading(false); });
     return () => controller.abort();
-  }, [branchId, query, revision, canViewCategories]);
+  }, [branchId, revision, canViewCategories]);
 
   useEffect(() => {
     if (!branchId || !canViewProducts) return;
@@ -81,14 +84,14 @@ export default function StaffDashboard() {
     setError("");
     api.get("/products/summary", {
       headers: { "x-branch-id": branchId }, signal: controller.signal,
-      params: { q: query || undefined },
+      params: {},
     }).then(res => {
       const data = res.data.data;
       setTotal(data.total);
     }).catch(() => { if (!controller.signal.aborted) setError(isRTL ? "تعذر تحميل المنتجات" : "Could not load products"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [branchId, query, revision, canViewProducts, isRTL]);
+  }, [branchId, revision, canViewProducts, isRTL]);
 
   const refresh = () => { setRevision(value => value + 1); };
 
@@ -121,7 +124,7 @@ export default function StaffDashboard() {
       </View>
     </> : null}
     </View>
-    <ScrollView style={[styles.catalog, { backgroundColor: palette.background }]}
+    {query && branchId ? <View style={[styles.catalog, { backgroundColor: palette.background }]}><StaffSearchResults branchId={branchId} query={query} /></View> : <ScrollView style={[styles.catalog, { backgroundColor: palette.background }]}
       contentContainerStyle={styles.dashboardContent}
       refreshControl={<RefreshControl refreshing={loading || branchesLoading || categoriesLoading} onRefresh={refresh} tintColor={palette.accent} />}>
       {(branchError || categoryError || !!error) && <TouchableOpacity onPress={refresh}>
@@ -141,7 +144,7 @@ export default function StaffDashboard() {
           <Text style={[styles.statLabel, { color: palette.muted }]}>{copy("Products", "\u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a")}</Text>
         </TouchableOpacity>}
       </View>
-    </ScrollView>
+    </ScrollView>}
     <BottomSheetModal ref={branchSheetRef} enablePanDownToClose backdropComponent={renderBackdrop} backgroundStyle={{ backgroundColor: palette.card, borderRadius: 20 }}>
       <BottomSheetView style={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) }}>
         <Text style={{ paddingTop: 10, color: palette.text, fontSize: 18, fontWeight: "900", marginBottom: 10, textAlign: isRTL ? "right" : "left" }}>{t("fromBranch")}</Text>
@@ -149,7 +152,7 @@ export default function StaffDashboard() {
           const active = branch._id === branchId;
           return <TouchableOpacity key={branch._id} accessibilityRole="button" accessibilityState={{ selected: active }} activeOpacity={0.9}
             style={[styles.branchItem, { backgroundColor: active ? "rgba(249,115,22,0.14)" : palette.surface, borderColor: active ? palette.accent : palette.border }]}
-            onPress={() => { setBranchId(branch._id); branchSheetRef.current?.dismiss(); }}>
+            onPress={() => { setBranchId(branch._id); void persistBranchId(branch._id); branchSheetRef.current?.dismiss(); }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Text style={{ color: palette.text, fontWeight: "900", flex: 1 }}>{branch.name}</Text>
               {active && <Feather name="check" size={18} color={palette.accent} />}

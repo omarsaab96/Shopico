@@ -139,6 +139,7 @@ export const listAllProductsAdmin = catchAsync(async (req, res) => {
 export const listProductsAdminPaginated = catchAsync(async (req, res) => {
   const {
     q,
+    barcode,
     category,
     hasImage,
     isPublic,
@@ -147,10 +148,17 @@ export const listProductsAdminPaginated = catchAsync(async (req, res) => {
     page: rawPage,
     limit: rawLimit,
     includeUnavailable,
-  } = req.query as { q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; isFeatured?: string; page?: string; limit?: string; includeUnavailable?: string };
+  } = req.query as { barcode?: string; q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; isFeatured?: string; page?: string; limit?: string; includeUnavailable?: string };
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
   const filter: Record<string, unknown> = { branchId: req.branchId };
   if (q) filter.name = { $regex: q, $options: "i" };
+  if (barcode !== undefined) {
+    const value = String(barcode).trim();
+    if (!value || value.length > 256) return res.status(400).json({ success: false, message: "Invalid barcode" });
+    // Some cameras report UPC-A as EAN-13 with a leading zero.
+    const values = /^0[0-9]{12}$/.test(value) ? [value, value.slice(1)] : /^[0-9]{12}$/.test(value) ? [value, `0${value}`] : [value];
+    filter.$or = [{ originalBarcode: { $in: values } }, { barcode: { $in: values } }, { "variants.barcode": { $in: values } }];
+  }
   applyCategoryFilter(filter, category);
   applyProductImageFilter(filter, hasImage);
   if (isFeatured === "true") filter.isFeatured = true;

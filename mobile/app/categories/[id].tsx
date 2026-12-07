@@ -1,3 +1,4 @@
+import { useAuth } from "../../lib/auth";
 import { TextInput } from "../../components/TextInput";
 import FloatingCartBanner from "../../components/FloatingCartBanner";
 import { quantityStep, formatQuantity, priceBasis, ProductUnit } from "../../lib/productUnits";
@@ -52,6 +53,7 @@ type Product = {
 };
 
 export default function CategoryDetail() {
+  const { user } = useAuth();
   const router = useRouter();
   const [floatingCartHeight, setFloatingCartHeight] = useState(0);
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
@@ -290,7 +292,7 @@ export default function CategoryDetail() {
             activeOpacity={0.8}
             onPress={() => router.push(`/products/${item._id}`)}
           >
-            {item.isPromoted && item.promoPrice !== undefined && item.price > 0 ? (
+            {user && item.isPromoted && item.promoPrice !== undefined && item.price > 0 ? (
               <View style={styles.promoRow}>
                 <Text style={styles.promoBadge}>
                   {item.useMarketValue ? Math.round((1 - item.promoPrice / item.marketValue) * 100) : Math.round((1 - item.promoPrice / item.price) * 100)}% {t("off") ?? "off"}
@@ -339,7 +341,7 @@ export default function CategoryDetail() {
             </View>
 
             <View style={{ marginBottom: 4 }}>
-              <View style={[styles.priceRow]}>
+              {Boolean(user) && <View style={[styles.priceRow]}>
                 <Text style={[styles.productPrice, item.isPromoted && { color: palette.accent }]}>
                   {formatMoney(effectivePrice * quantityStep(item), selectedCurrency)}
                 </Text>
@@ -347,7 +349,7 @@ export default function CategoryDetail() {
                   <Text style={styles.productOldPrice} numberOfLines={1}>
                     {item.useMarketValue ? formatMoney(item.marketValue * quantityStep(item), selectedCurrency) : formatMoney(item.price * quantityStep(item), selectedCurrency)}
                   </Text>}
-              </View>
+              </View>}
 
               <Text style={styles.productName} numberOfLines={2}>
                 {item.name}
@@ -390,6 +392,7 @@ export default function CategoryDetail() {
           contentContainerStyle={[
             styles.productListContent,
             floatingCartHeight > 0 && { paddingBottom: floatingCartHeight },
+            !user && { paddingBottom: insets.bottom + 100 },
           ]}
           columnWrapperStyle={styles.productRow}
           // ListHeaderComponent={renderCategoryBand()}

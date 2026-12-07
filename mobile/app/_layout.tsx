@@ -1,3 +1,4 @@
+import GuestPricingNotice from "../components/GuestPricingNotice";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { NotificationProvider } from "../lib/notifications";
 import { Stack } from "expo-router";
@@ -121,6 +122,7 @@ const I18nInner = () => {
                         gestureEnabled: true,
                       }}
                     />
+                    <GuestPricingNotice />
                   </BottomSheetModalProvider>
                 </CartCouponProvider>
               </CartProvider>
@@ -139,6 +141,7 @@ const I18nInner = () => {
               <CartCouponProvider>
                 <BottomSheetModalProvider key={lang}>
                   <ThemedStack lang={lang} />
+                  <GuestPricingNotice />
                 </BottomSheetModalProvider>
               </CartCouponProvider>
             </CartProvider>

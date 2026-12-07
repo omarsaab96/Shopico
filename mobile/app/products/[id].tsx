@@ -1,3 +1,4 @@
+import { useAuth } from "../../lib/auth";
 import FloatingCartBanner from "../../components/FloatingCartBanner";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -27,6 +28,7 @@ const productGallery = (product: any) => {
 };
 
 export default function ProductDetail() {
+  const { user } = useAuth();
   const { id, variantId } = useLocalSearchParams<{ id: string; variantId?: string }>();
   const productId = Array.isArray(id) ? id[0] : id;
   const requestedVariantId = Array.isArray(variantId) ? variantId[0] : variantId;
@@ -128,7 +130,7 @@ export default function ProductDetail() {
       <Feather name="wifi-off" size={32} color={palette.muted} /><Text style={styles.sectionTitle}>{tr("Couldn’t load this product", "تعذر تحميل المنتج")}</Text>
       <TouchableOpacity accessibilityRole="button" onPress={() => void loadProduct()} style={styles.retry}><Text style={styles.buttonText}>{tr("Try again", "حاول مجدداً")}</Text></TouchableOpacity>
     </View> : <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, floatingCartHeight > 0 && { paddingBottom: Math.max(28, floatingCartHeight) }]}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, !user && { paddingBottom: 100 }, floatingCartHeight > 0 && { paddingBottom: Math.max(28, floatingCartHeight) }]}>
 
         <View style={styles.imageStage}>
           {/* <View style={styles.imageCircle} /> */}
@@ -191,7 +193,7 @@ export default function ProductDetail() {
           <View style={[
             { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 30 }
           ]}>
-            <View style={styles.priceRow}>
+            {Boolean(user) && <View style={styles.priceRow}>
               {discounted &&
                 <View style={styles.saleBadge}>
                   {/* <Feather name="tag" size={13} color="#fff" /> */}
@@ -204,7 +206,7 @@ export default function ProductDetail() {
               {discounted &&
                 <Money style={styles.oldPrice} amount={originalPrice * quantityStep(product)} currency={selectedCurrency} />
               }
-            </View>
+            </View>}
           </View>
         </View>
 
@@ -287,7 +289,7 @@ export default function ProductDetail() {
                   inspans
                 />
               </View>
-              <View style={styles.totalBlock}>
+              {Boolean(user) && <View style={styles.totalBlock}>
 
                 {/* <Text style={styles.totalLabel}>
                   {measured && `${formatQuantity(quantity, product, isRTL)}`}
@@ -296,7 +298,7 @@ export default function ProductDetail() {
                 <Text numberOfLines={1} adjustsFontSizeToFit style={styles.total}>
                   = <Money style={styles.total} amount={total} currency={selectedCurrency} />
                 </Text>
-              </View>
+              </View>}
             </View>
 
 

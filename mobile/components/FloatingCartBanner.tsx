@@ -1,3 +1,4 @@
+import { useAuth } from "../lib/auth";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
@@ -17,6 +18,7 @@ export default function FloatingCartBanner({ bottom = 10, horizontalInset = 0, o
   onOccupiedHeightChange?: (height: number) => void;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
   const isFocused = useIsFocused();
   const { items } = useCart();
   const { selectedCurrency } = useCurrency();
@@ -27,10 +29,10 @@ export default function FloatingCartBanner({ bottom = 10, horizontalInset = 0, o
   const { t, isRTL } = useI18n();
   const [teaserHeight, setTeaserHeight] = useState(0);
   useEffect(() => {
-    onOccupiedHeightChange?.(count > 0 ? bannerHeight + teaserHeight + bottom + 16 : 0);
-  }, [count, bannerHeight, teaserHeight, bottom, onOccupiedHeightChange]);
+    onOccupiedHeightChange?.(user && count > 0 ? bannerHeight + teaserHeight + bottom + 16 : 0);
+  }, [user, count, bannerHeight, teaserHeight, bottom, onOccupiedHeightChange]);
 
-  if (count <= 0) return null;
+  if (!user || count <= 0) return null;
   return <View onLayout={({ nativeEvent }) => setBannerHeight(nativeEvent.layout.height)} style={[styles.shell, {
       position: "absolute",
       left: horizontalInset, right: horizontalInset, bottom,
