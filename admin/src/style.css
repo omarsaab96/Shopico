@@ -4547,6 +4547,7 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 12px;
   border-top: 1px solid var(--gray-300);
   font-size: 14px;
+  flex-direction: row;
 }
 
 .users-pagination-controls {
