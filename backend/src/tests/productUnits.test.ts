@@ -62,3 +62,18 @@ test("quantities are whole base units and stale cart units are rejected", () => 
   expect(() => assertProductQuantity(250, "g", "g")).not.toThrow();
   expect(() => assertProductQuantity(250, "g", "piece")).toThrow();
 });
+
+
+test("physical barcodes update independently of the product code and old files preserve them", () => {
+  const headers = ["الرمز", "الاسم", "الباركود", "المستهلك", "الرصيد الحالي"];
+  const previous = { name: "Item", price: 10, isAvailable: true, originalBarcode: "000111" };
+  const existing = new Map([["001", previous]]);
+  const entries = readImportEntries(workbook([headers, ["001", "Item", "000222", 10, 5]]));
+  expect(entries[0]).toMatchObject({ barcode: "001", originalBarcode: "000222", price: 10 });
+  expect(decideImportActions(entries, existing).decisions[0]).toMatchObject({ action: "update", reasonDetail: "originalBarcode", previousOriginalBarcode: "000111" });
+  expect(decideImportActions(entries, new Map([["001", { ...previous, originalBarcode: "000222" }]])).decisions[0].action).toBe("skip");
+  const blank = readImportEntries(workbook([headers, ["001", "Item", null, 10, 5]]));
+  expect(decideImportActions(blank, existing).decisions[0]).toMatchObject({ action: "update", originalBarcode: "" });
+  const old = readImportEntries(workbook([headers.filter((_, i) => i !== 2), ["001", "Item", 10, 5]]));
+  expect(decideImportActions(old, existing).decisions[0]).toMatchObject({ action: "skip", originalBarcode: "000111" });
+});

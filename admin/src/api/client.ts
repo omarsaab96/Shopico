@@ -150,6 +150,8 @@ export const previewProductsImport = async (
   const res = await api.post<{ data: {
     preview: {
       barcode: string;
+      originalBarcode?: string;
+      previousOriginalBarcode?: string;
       name: string;
       price: number | null;
       unit?: "piece" | "g" | "ml";

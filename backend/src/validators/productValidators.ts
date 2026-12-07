@@ -23,6 +23,7 @@ export const productSchema = z.object({
   unitLabel: z.string().trim().max(40).optional(),
   name: z.string().min(1),
   description: z.string().optional(),
+  originalBarcode: z.string().trim().optional(),
   barcode: z.string().min(1).optional(),
   price: z.number().nonnegative(),
   marketValue: z.number().nonnegative().optional(),

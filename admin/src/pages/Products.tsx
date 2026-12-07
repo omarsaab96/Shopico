@@ -103,6 +103,8 @@ const ProductsPage = () => {
   const [importPreview, setImportPreview] = useState<{
     preview: {
       barcode: string;
+      originalBarcode?: string;
+      previousOriginalBarcode?: string;
       name: string;
       price: number | null;
       unit?: "piece" | "g" | "ml";
@@ -801,6 +803,7 @@ const ProductsPage = () => {
       name: p.name,
       description: p.description,
       barcode: p.barcode,
+      originalBarcode: p.originalBarcode,
       unit: p.unit || "piece",
       unitLabel: p.unitLabel,
       price: p.price,
@@ -1222,7 +1225,8 @@ const ProductsPage = () => {
               <th>{t("images")}</th>
               <th>{t("name")}</th>
               <th>{t("description")}</th>
-              <th>{t("barcode") || "Barcode"}</th>
+              <th>{t("productCode")}</th>
+              <th>{t("originalBarcode")}</th>
               <th>{t("category")}</th>
               <th>{t("unit")}</th>
               <th>{t("price")}</th>
@@ -1254,7 +1258,7 @@ const ProductsPage = () => {
               ))
             ) : products.length == 0 ? (
               <tr>
-                <td colSpan={canManage ? 13 : 12} className="muted">No products</td>
+                <td colSpan={canManage ? 14 : 13} className="muted">No products</td>
               </tr>
             ) : (
               products.map((product) => (
@@ -1295,6 +1299,7 @@ const ProductsPage = () => {
                   </td>
                   <td>{product.description || "-"}</td>
                   <td>{product.barcode || "-"}</td>
+                  <td>{product.originalBarcode || "-"}</td>
                   <td>{getCategoryLabels(product.categories)}</td>
                   <td>{unitLabel(product, lang === "ar")}</td>
                   <td>{renderCurrencyAmounts(product.price)} / 1 {unitLabel(product, lang === "ar")}</td>
@@ -1413,8 +1418,12 @@ const ProductsPage = () => {
                       </label>
 
                       <label style={{ flex: 1 }}>
-                        {t("barcode")}
+                        {t("productCode")}
                         <input value={productDraft.barcode || ""} onChange={(e) => setProductDraft({ ...productDraft, barcode: e.target.value })} />
+                      </label>
+                      <label>
+                        {t("originalBarcode")}
+                        <input value={productDraft.originalBarcode || ""} onChange={(e) => setProductDraft({ ...productDraft, originalBarcode: e.target.value })} />
                       </label>
                     </div>
 
@@ -1781,7 +1790,8 @@ const ProductsPage = () => {
                       <thead>
                         <tr>
                           <th>{t("name")}</th>
-                          <th>{t("barcode") || "Barcode"}</th>
+                          <th>{t("productCode")}</th>
+              <th>{t("originalBarcode")}</th>
                           <th>{tx("currentCategory", "Current category")}</th>
                           <th>{t("newCategory") || "New Category"}</th>
                         </tr>
@@ -1791,6 +1801,7 @@ const ProductsPage = () => {
                           <tr key={product._id}>
                             <td>{product.name}</td>
                             <td>{product.barcode || "-"}</td>
+                  <td>{product.originalBarcode || "-"}</td>
                             <td>{getCategoryLabels(product.categories)}</td>
                             <td>{bulkCategoryLabels}</td>
                           </tr>
@@ -1971,6 +1982,8 @@ const ProductsPage = () => {
                       <thead>
                         <tr>
                           <th style={{ width: '50px' }}></th>
+                          <th>{t("productCode")}</th>
+                          <th>{t("originalBarcode")}</th>
                           <th style={{ width: '40%' }}>{t("name")}</th>
                           <th>{t("unit")}</th>
                           <th style={{ width: '10%' }}>{t("price")}</th>
@@ -1988,6 +2001,8 @@ const ProductsPage = () => {
                                   {renderImportActionIcon(row.action)}
                                 </span>
                               </td>
+                              <td>{row.barcode}</td>
+                              <td>{renderDiff(row.originalBarcode || "-", row.previousOriginalBarcode || "-")}</td>
                               <td>{renderDiff(row.name, row.previousName)}</td>
                               <td>{row.reason === "invalid_unit" ? row.sourceUnit || "-" : renderDiff(unitLabel(row, lang === "ar"), row.previousUnit ? unitLabel({ unit: row.previousUnit, unitLabel: row.previousUnitLabel }, lang === "ar") : undefined)}</td>
                               <td>{renderPriceDiff(row.price, row.previousPrice)}</td>

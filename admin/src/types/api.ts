@@ -53,6 +53,7 @@ export interface Product {
   _id: string;
   name: string;
   description?: string;
+  originalBarcode?: string;
   barcode?: string;
   price: number;
   marketValue?: number;

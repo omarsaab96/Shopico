@@ -24,6 +24,8 @@ export interface IProduct extends Document {
   unitLabel?: string;
   name: string;
   description?: string;
+  // barcode remains the source product code; originalBarcode is the physical barcode.
+  originalBarcode?: string;
   barcode?: string;
   price: number;
   marketValue?: number;
@@ -70,6 +72,7 @@ const ProductSchema = new Schema<IProduct>(
     unitLabel: { type: String },
     name: { type: String, required: true },
     description: { type: String },
+    originalBarcode: { type: String },
     barcode: { type: String, sparse: true },
     price: { type: Number, required: true },
     marketValue: { type: Number, min: 0 },

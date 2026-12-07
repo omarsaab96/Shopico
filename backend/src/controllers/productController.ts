@@ -180,6 +180,7 @@ export const createProduct = catchAsync(async (req, res) => {
     name: payload.name,
     description: payload.description,
     barcode: payload.barcode,
+    originalBarcode: payload.originalBarcode,
     price: payload.price,
     marketValue: payload.marketValue,
     useMarketValue: payload.useMarketValue ?? false,
@@ -311,6 +312,8 @@ const parseNumber = (value: unknown) => {
 type ImportAction = "create" | "update" | "skip";
 type ImportEntry = {
   barcode: string;
+  originalBarcode?: string;
+  previousOriginalBarcode?: string;
   name: string;
   price: number | null;
   unit?: ProductUnit;
@@ -321,6 +324,8 @@ type ImportEntry = {
 };
 type ImportDecision = {
   barcode: string;
+  originalBarcode?: string;
+  previousOriginalBarcode?: string;
   name: string;
   price: number | null;
   unit?: ProductUnit;
@@ -354,6 +359,7 @@ export const readImportEntries = (buffer: Buffer) => {
 
   const headerLabels = {
     barcode: ["الرمز"],
+    originalBarcode: ["الباركود"],
     name: ["الاسم"],
     price: ["المستهلك"],
     unit: ["واحدة القياس", "وحدة القياس", "unit"],
@@ -383,6 +389,7 @@ export const readImportEntries = (buffer: Buffer) => {
     headerRow.findIndex((cell) => labels.some((label) => cell.includes(normalizeHeader(label))));
 
   const barcodeIndex = getIndex(headerLabels.barcode);
+  const originalBarcodeIndex = getIndex(headerLabels.originalBarcode);
   const nameIndex = getIndex(headerLabels.name);
   const priceIndex = getIndex(headerLabels.price);
   const stockIndex = getIndex(headerLabels.stock);
@@ -409,7 +416,7 @@ export const readImportEntries = (buffer: Buffer) => {
     if (!barcode && !name && price === null && stockQty === null) {
       continue;
     }
-    entries.push({ barcode, name, price, hasStock, sourceUnit, unit: measurement?.unit, unitLabel: measurement?.unitLabel, invalidUnit: sourceUnit !== undefined && !measurement });
+    entries.push({ barcode, originalBarcode: originalBarcodeIndex >= 0 ? normalizeBarcode(row[originalBarcodeIndex]) : undefined, name, price, hasStock, sourceUnit, unit: measurement?.unit, unitLabel: measurement?.unitLabel, invalidUnit: sourceUnit !== undefined && !measurement });
   }
 
   return entries;
@@ -418,7 +425,7 @@ export const readImportEntries = (buffer: Buffer) => {
 
 export const decideImportActions = (
   entries: ImportEntry[],
-  existingMap: Map<string, { name?: string; price?: number; isAvailable?: boolean; unit?: ProductUnit; unitLabel?: string; isPromoted?: boolean; variants?: { price?: number; promoPrice?: number }[] }>
+  existingMap: Map<string, { originalBarcode?: string; name?: string; price?: number; isAvailable?: boolean; unit?: ProductUnit; unitLabel?: string; isPromoted?: boolean; variants?: { price?: number; promoPrice?: number }[] }>
 ) => {
   const decisions: ImportDecision[] = [];
   let created = 0;
@@ -444,6 +451,8 @@ export const decideImportActions = (
     }
     const existing = existingMap.get(entry.barcode);
     const exists = Boolean(existing);
+    // Old spreadsheets must not erase the barcode saved by newer imports.
+    entry.originalBarcode = entry.originalBarcode ?? existing?.originalBarcode;
     entry.unit = entry.unit ?? existing?.unit ?? "piece";
     if (entry.sourceUnit === undefined) entry.unitLabel = existing?.unitLabel;
     if (existing && entry.unit !== (existing.unit || "piece") && (existing.isPromoted || existing.variants?.some(v => v.price !== undefined || v.promoPrice !== undefined))) {
@@ -470,6 +479,7 @@ export const decideImportActions = (
       isAvailable: entry.hasStock,
     };
     const hasChange =
+      (entry.originalBarcode || "") !== (existing?.originalBarcode || "") ||
       desired.unit !== (existing?.unit || "piece") ||
       desired.unitLabel !== (existing?.unitLabel || "") ||
       desired.name !== existing?.name ||
@@ -483,6 +493,7 @@ export const decideImportActions = (
         reason: "no_change",
         previousUnit: existing?.unit || "piece",
         previousUnitLabel: existing?.unitLabel,
+        previousOriginalBarcode: existing?.originalBarcode,
         previousName: existing?.name,
         previousPrice: existing?.price,
         previousHasStock: existing?.isAvailable,
@@ -492,6 +503,7 @@ export const decideImportActions = (
     }
 
     const changedFields: string[] = [];
+    if ((entry.originalBarcode || "") !== (existing?.originalBarcode || "")) changedFields.push("originalBarcode");
     if (desired.unit !== (existing?.unit || "piece") || desired.unitLabel !== (existing?.unitLabel || "")) changedFields.push("unit");
     if (desired.name !== existing?.name) changedFields.push("name");
     if (desired.price !== existing?.price) changedFields.push("price");
@@ -504,6 +516,7 @@ export const decideImportActions = (
       reasonDetail: changedFields.join(","),
       previousUnit: existing?.unit || "piece",
       previousUnitLabel: existing?.unitLabel,
+      previousOriginalBarcode: existing?.originalBarcode,
       previousName: existing?.name,
       previousPrice: existing?.price,
       previousHasStock: existing?.isAvailable,
@@ -526,12 +539,12 @@ export const previewProductsImport = catchAsync(async (req: AuthRequest, res) =>
 
   const barcodes = entries.map((entry) => entry.barcode).filter(Boolean);
   const existing = await Product.find({ barcode: { $in: barcodes }, branchId: req.branchId })
-    .select("barcode name price isAvailable unit unitLabel isPromoted variants")
+    .select("barcode originalBarcode name price isAvailable unit unitLabel isPromoted variants")
     .lean();
   const existingMap = new Map(
     existing
       .filter((p) => p.barcode)
-      .map((p) => [p.barcode as string, { name: p.name, price: p.price, isAvailable: p.isAvailable, unit: p.unit, unitLabel: p.unitLabel, isPromoted: p.isPromoted, variants: p.variants }])
+      .map((p) => [p.barcode as string, { originalBarcode: p.originalBarcode, name: p.name, price: p.price, isAvailable: p.isAvailable, unit: p.unit, unitLabel: p.unitLabel, isPromoted: p.isPromoted, variants: p.variants }])
   );
 
   const { decisions, created, updated, skipped } = decideImportActions(entries, existingMap);
@@ -551,12 +564,12 @@ export const importProductsFromExcel = catchAsync(async (req: AuthRequest, res) 
 
   const barcodes = entries.map((entry) => entry.barcode).filter(Boolean);
   const existing = await Product.find({ barcode: { $in: barcodes }, branchId: req.branchId })
-    .select("barcode name price isAvailable unit unitLabel isPromoted variants")
+    .select("barcode originalBarcode name price isAvailable unit unitLabel isPromoted variants")
     .lean();
   const existingMap = new Map(
     existing
       .filter((p) => p.barcode)
-      .map((p) => [p.barcode as string, { name: p.name, price: p.price, isAvailable: p.isAvailable, unit: p.unit, unitLabel: p.unitLabel, isPromoted: p.isPromoted, variants: p.variants }])
+      .map((p) => [p.barcode as string, { originalBarcode: p.originalBarcode, name: p.name, price: p.price, isAvailable: p.isAvailable, unit: p.unit, unitLabel: p.unitLabel, isPromoted: p.isPromoted, variants: p.variants }])
   );
 
   const { decisions, created, updated, skipped } = decideImportActions(entries, existingMap);
@@ -571,6 +584,7 @@ export const importProductsFromExcel = catchAsync(async (req: AuthRequest, res) 
       name: decision.name,
       price: decision.price,
       isAvailable: decision.hasStock,
+      ...(decision.originalBarcode !== undefined ? { originalBarcode: decision.originalBarcode } : {}),
     };
 
     ops.push({
