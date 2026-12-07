@@ -1,3 +1,5 @@
+import HomeHeader, { HomeTopBar } from "../components/HomeHeader";
+import StaffDashboard from "../components/StaffDashboard";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { TextInput } from "../components/TextInput";
 import { BottomSheetModal } from "../components/BottomSheetModal";
@@ -92,7 +94,7 @@ type DriverDashboardOrder = OrderPreview & {
   paymentStatus?: string;
 };
 
-export default function Home() {
+function Home() {
   const { unreadCount } = useNotifications();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -754,40 +756,7 @@ export default function Home() {
     fetchProducts(page + 1, true);
   };
 
-  const renderTopBar = () => (
-    <View style={styles.topBar}>
-      <View style={styles.brandWrap}>
-        <Image source={fallbackLogo} style={styles.brandLogo} />
-      </View>
-
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <TouchableOpacity style={[styles.iconBtn]} accessibilityLabel={t("pushNotifications")} onPress={() => router.push("/notifications")}>
-          <Feather name="bell" size={16} color={"#fff"} />
-
-          {unreadCount > 0 &&
-            <View style={[{
-              position: "absolute",
-              top: -5,
-              right: -6,
-              backgroundColor: "#dc2626",
-              borderRadius: 10,
-              paddingHorizontal: 3,
-              paddingVertical: 1,
-              alignItems: "center",
-              justifyContent: "center",
-              flexDirection: "row",
-            }]}>
-              <Text weight="bold" style={{ color: "#fff", fontSize: 10, lineHeight: 12, flexShrink: 1 }}>
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </Text>
-            </View>
-          }
-        </TouchableOpacity>
-
-        <SupportButton branchId={selectedBranch?._id} />
-      </View>
-    </View>
-  );
+  const renderTopBar = () => <HomeTopBar branchId={selectedBranch?._id} />;
 
   const renderWalletCard = () => {
     if (!user) return null;
@@ -1026,7 +995,7 @@ export default function Home() {
   );
 
   const renderHero = () => (
-    <Animated.View
+    <HomeHeader branchId={selectedBranch?._id}
       style={[
         styles.heroBlock,
         {
@@ -1042,7 +1011,6 @@ export default function Home() {
         },
       ]}
     >
-      {renderTopBar()}
       {/* {renderWalletCard()} */}
       <View style={styles.greetingWrap}>
         <View style={styles.greetingCol}>
@@ -1152,7 +1120,7 @@ export default function Home() {
           )}
         </View>
       </View>
-    </Animated.View>
+    </HomeHeader>
   );
 
   const renderDriverHero = () => (
@@ -1317,7 +1285,7 @@ export default function Home() {
 
   return (
     <>
-      <Modal visible={showAnnouncements && hasAnnouncements} transparent animationType="fade">
+      {!isDriver && <Modal visible={showAnnouncements && hasAnnouncements} transparent animationType="fade">
         <View style={styles.promoBackdrop}>
           <View style={[styles.promoSheet, { width: promoWidth }]}>
             <View style={styles.promoHeader}>
@@ -1379,7 +1347,7 @@ export default function Home() {
             ) : null}
           </View>
         </View>
-      </Modal>
+      </Modal>}
 
       <View style={[styles.safe]} >
         {!isDriver ? (
@@ -2716,3 +2684,9 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean, insets: any
     kvValue: { color: palette.text, fontWeight: "900" },
   });
 };
+
+export default function RoleHomeScreen() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return user?.role === "staff" ? <StaffDashboard /> : <Home />;
+}

@@ -103,8 +103,8 @@ const UsersPage = () => {
   const canOpenUserDetails = canViewUserAbout || canViewUserLedger || canViewUserBranches || canViewUserPermissions;
   const canEditAuditPermission = editDraft.role === "admin";
   const canCreateAuditPermission = createDraft.role === "admin";
-  const selectedSupportsPermissions = selected?.user?.role !== "customer";
-  const createRoleSupportsPermissions = createDraft.role !== "customer";
+  const selectedSupportsPermissions = selected?.user?.role !== "customer" && selected?.user?.role !== "driver";
+  const createRoleSupportsPermissions = createDraft.role !== "customer" && createDraft.role !== "driver";
   const visibleRoleOptions = [
     ...PERMISSION_CONTROLLED_ROLE_ORDER.filter((role) => can(viewRolePermission(role))),
     ...(currentUser?.role === "admin" ? (["admin"] as ApiUser["role"][]) : []),
@@ -514,20 +514,20 @@ const UsersPage = () => {
             </button>
           </form>
           <div style={{ display: "flex", gap: 10 }}>
-          {canViewUsersPage && (
-            <button className="ghost-btn" type="button" disabled={!exportRoleOptions.length} onClick={() => {
-              setExportRoles(roleFilter ? exportRoleOptions.filter((role) => role === roleFilter) : exportRoleOptions);
-              setExportError("");
-              setShowExportModal(true);
-            }}>
-              {t("usersExport.title")}
-            </button>
-          )}
-          {canOpenCreateUser && (
-            <button className="primary" type="button" onClick={openCreateModal}>
-              {t("addUser")}
-            </button>
-          )}
+            {canViewUsersPage && (
+              <button className="ghost-btn" type="button" disabled={!exportRoleOptions.length} onClick={() => {
+                setExportRoles(roleFilter ? exportRoleOptions.filter((role) => role === roleFilter) : exportRoleOptions);
+                setExportError("");
+                setShowExportModal(true);
+              }}>
+                {t("usersExport.title")}
+              </button>
+            )}
+            {canOpenCreateUser && (
+              <button className="primary" type="button" onClick={openCreateModal}>
+                {t("addUser")}
+              </button>
+            )}
           </div>
         </div>
         <table className="table">
@@ -596,30 +596,30 @@ const UsersPage = () => {
               <button className="ghost-btn" type="button" disabled={exporting} onClick={closeExportModal}>{t("close")}</button>
             </div>
             <div className="users-export-body">
-            <p className="muted users-export-hint">{t("usersExport.hint")}</p>
-            <fieldset className="users-export-section" disabled={exporting}>
-              <legend>{t("usersExport.fields")}</legend>
-              <div className="users-export-options">
-              {EXPORT_FIELDS.map((field) => (
-                <label key={field} className="users-export-option">
-                  <input type="checkbox" checked={exportFields.includes(field)} onChange={(event) => setExportFields((previous) => event.target.checked ? [...previous, field] : previous.filter((item) => item !== field))} />
-                  {t(field === "createdAt" ? "usersExport.createdAt" : field)}
-                </label>
-              ))}
-              </div>
-            </fieldset>
-            <fieldset className="users-export-section" disabled={exporting}>
-              <legend>{t("usersExport.roles")}</legend>
-              <div className="users-export-options">
-              {exportRoleOptions.map((role) => (
-                <label key={role} className="users-export-option">
-                  <input type="checkbox" checked={exportRoles.includes(role)} onChange={(event) => setExportRoles((previous) => event.target.checked ? [...previous, role] : previous.filter((item) => item !== role))} />
-                  {t(`role.${role}`)}
-                </label>
-              ))}
-              </div>
-            </fieldset>
-            {exportError && <p role="alert" className="error">{exportError}</p>}
+              <p className="muted users-export-hint">{t("usersExport.hint")}</p>
+              <fieldset className="users-export-section" disabled={exporting}>
+                <legend>{t("usersExport.fields")}</legend>
+                <div className="users-export-options">
+                  {EXPORT_FIELDS.map((field) => (
+                    <label key={field} className="users-export-option">
+                      <input type="checkbox" checked={exportFields.includes(field)} onChange={(event) => setExportFields((previous) => event.target.checked ? [...previous, field] : previous.filter((item) => item !== field))} />
+                      {t(field === "createdAt" ? "usersExport.createdAt" : field)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="users-export-section" disabled={exporting}>
+                <legend>{t("usersExport.roles")}</legend>
+                <div className="users-export-options">
+                  {exportRoleOptions.map((role) => (
+                    <label key={role} className="users-export-option">
+                      <input type="checkbox" checked={exportRoles.includes(role)} onChange={(event) => setExportRoles((previous) => event.target.checked ? [...previous, role] : previous.filter((item) => item !== role))} />
+                      {t(`role.${role}`)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {exportError && <p role="alert" className="error">{exportError}</p>}
             </div>
             <div className="modal-actions">
               <button className="ghost-btn" type="button" disabled={exporting} onClick={closeExportModal}>{t("cancel")}</button>
@@ -989,7 +989,7 @@ const UsersPage = () => {
               )}
             </div>
 
-            <div className="user-details-tab-panel">
+            {!createdSetupLink && <div className="user-details-tab-panel">
               {activeCreateTab === "about" && (
                 <div className="form">
                   <label>
@@ -1074,15 +1074,17 @@ const UsersPage = () => {
                   </div>
                 </>
               )}
-            </div>
+            </div>}
+
             {createError && <div className="error">{createError}</div>}
+
             {createdSetupLink && (
-              <div className="ledger-group" style={{ marginTop: 12 }}>
-                <h4>{t("passwordSetupLink") || "Password setup link"}</h4>
+              <div className="ledger-group" style={{ margin: 12 }}>
+                <h4>{t("passwordSetupLink")}</h4>
                 <div className="muted" style={{ marginBottom: 8 }}>
                   {t("passwordSetupLinkHint") || "Send this one-time link to the user. It expires in 7 days."}
                 </div>
-                <input className="filter-input" value={createdSetupLink} readOnly />
+                <input className="filter-input" style={{width:'100%'}} value={createdSetupLink} readOnly />
                 <div className="modal-actions">
                   <button
                     className="ghost-btn"
@@ -1094,6 +1096,7 @@ const UsersPage = () => {
                 </div>
               </div>
             )}
+
             <div className="modal-actions">
               <button className="ghost-btn" type="button" onClick={closeCreateModal} disabled={createSaving}>
                 {createdSetupLink ? t("close") : t("cancel")}

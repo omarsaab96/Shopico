@@ -1,3 +1,4 @@
+import { useAuth } from "../lib/auth";
 import { useNotifications } from "../lib/notifications";
 import { useMemo, useState } from "react";
 import { View, StyleSheet, Switch, TouchableOpacity, Alert, Linking } from "react-native";
@@ -10,6 +11,7 @@ import Feather from "@expo/vector-icons/Feather";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { pushEnabled, promotionsEnabled, pushStatus, setPreference, enablePush } = useNotifications();
   const [saving, setSaving] = useState(false);
   const change = async (name: "pushEnabled" | "promotionsEnabled", enabled: boolean) => {
@@ -43,6 +45,7 @@ export default function SettingsScreen() {
         </View>
       </View>
       <View style={styles.card}>
+        {user?.role === "customer" && (
         <View style={styles.row}>
           <Text style={styles.value}>
             {lang === "ar" ? "العروض والإعلانات" : "Promotions and announcements"}
@@ -50,6 +53,7 @@ export default function SettingsScreen() {
           <Switch disabled={saving} value={promotionsEnabled} onValueChange={value => void change("promotionsEnabled", value)} />
 
         </View>
+        )}
 
         {pushEnabled && pushStatus === "permission-required" &&
           <TouchableOpacity onPress={() => void Linking.openSettings()}>

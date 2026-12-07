@@ -311,7 +311,7 @@ export default function EditProfile() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.dangerBox}>
+            {user.role === "customer" && <View style={styles.dangerBox}>
               <View style={{ flex: 1 }}>
                 <Text weight="bold" style={styles.dangerTitle}>{t("deleteProfile") ?? "Delete profile"}</Text>
                 <Text style={styles.dangerText}>{t("deleteProfileCopy") ?? "Delete your account and sign out from this device."}</Text>
@@ -319,7 +319,7 @@ export default function EditProfile() {
               <TouchableOpacity style={[styles.deleteBtn, deleting && styles.disabledBtn]} onPress={confirmDelete} disabled={saving || deleting} activeOpacity={0.9}>
                 {deleting ? <ActivityIndicator color="#fff" size="small" /> : <Feather name="trash-2" size={18} color="#fff" />}
               </TouchableOpacity>
-            </View>
+            </View>}
           </ScrollView>
         </KeyboardAvoidingView>
       </Screen>
@@ -483,7 +483,7 @@ const createStyles = (palette: any, insets: any, isRTL: boolean, isDark: boolean
       color: palette.text,
       paddingHorizontal: 12,
       paddingVertical: 12,
-      textAlign:isRTL?'right':'left'
+      textAlign: isRTL ? 'right' : 'left'
     },
     passwordInputWrap: {
       position: "relative",

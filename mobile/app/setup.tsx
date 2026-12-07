@@ -32,7 +32,7 @@ export default function SetupScreen() {
   const [savingBranch, setSavingBranch] = useState("");
 
   const loadSetup = useCallback(async () => {
-    if (!user || user.role === "driver") return;
+    if (!user || user.role === "driver" || user.role === "staff") return;
     setLoading(true);
     try {
       const [branchId, branchesRes, addressesRes] = await Promise.all([
@@ -89,7 +89,7 @@ export default function SetupScreen() {
 
   if (authLoading) return null;
   if (!user) return <Redirect href="/auth/login" />;
-  if (user.role === "driver") return <Redirect href="/(tabs)/store" />;
+  if (user.role === "driver" || user.role === "staff") return <Redirect href="/(tabs)/store" />;
 
   return (
     <Screen>

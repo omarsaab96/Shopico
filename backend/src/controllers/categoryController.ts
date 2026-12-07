@@ -34,7 +34,13 @@ export const getCategories = catchAsync(async (req, res) => {
       filter.$or = searchFilter;
     }
   }
-  const categories = await Category.find(filter).sort({ sortOrder: 1, _id: 1 });
+  const paginated = req.query.page !== undefined || req.query.limit !== undefined;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const total = paginated ? await Category.countDocuments(filter) : 0;
+  const query = Category.find(filter).sort({ sortOrder: 1, _id: 1 });
+  if (paginated) query.skip((page - 1) * limit).limit(limit);
+  const categories = await query;
   const counts = await Product.aggregate([
     { $match: { branchId: new Types.ObjectId(String(branchId)) } },
     { $project: { categories: { $setUnion: ["$categories", []] } } },
@@ -42,7 +48,8 @@ export const getCategories = catchAsync(async (req, res) => {
     { $group: { _id: "$categories", count: { $sum: 1 } } },
   ]);
   const countById = new Map(counts.map(entry => [String(entry._id), entry.count]));
-  sendSuccess(res, categories.map(category => ({ ...category.toObject(), productCount: countById.get(String(category._id)) || 0 })));
+  const items = categories.map(category => ({ ...category.toObject(), productCount: countById.get(String(category._id)) || 0 }));
+  sendSuccess(res, paginated ? { items, total, page, limit, hasMore: page * limit < total } : items);
 });
 
 export const createCategory = catchAsync(async (req, res) => {

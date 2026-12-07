@@ -24,6 +24,7 @@ export default function Profile() {
   const router = useRouter();
   const deleteSheetRef = useRef<BottomSheetModal>(null);
   const { user, logout, refreshUser } = useAuth();
+  const isDriver = user?.role === "driver";
   const { palette, isDark } = useTheme();
   const { t, isRTL, lang, setLang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -187,28 +188,35 @@ export default function Profile() {
       <Screen>
         <View style={{ flex: 1, justifyContent: 'space-between' }}>
           <View>
-            <Text style={styles.title}>{t("profile")}</Text>
-
             {user ? (
               <>
-                <View style={{ flexDirection: 'row', gap: 5, alignItems: 'flex-start', marginBottom: 50, }}>
-                  <View style={[styles.walletCard, { backgroundColor: membershipTone.cardBg, flex: 1 }]}>
+                <Text style={styles.title}>{t(user.role === "driver" ? "driverProfile" : "profile")}</Text>
+                <View style={{ flexDirection: 'row', gap: isDriver ? 30 : 5, alignItems: isDriver ? 'center' : 'flex-start', marginBottom: 50, }}>
+                  {isDriver && (
+                    <View style={{ backgroundColor: palette.surface, borderRadius: 20, padding: 10, justifyContent: 'center', alignItems: 'center' }}>
+                      <MaterialIcons name="delivery-dining" size={50} color={palette.text} />
+                    </View>
+                  )}
 
-                    <View style={[styles.walletGlowA, { backgroundColor: membershipTone.accent }]} />
-                    <View style={[styles.walletGlowB, { backgroundColor: membershipTone.accent }]} />
+                  <View style={[styles.walletCard, { backgroundColor: membershipTone.cardBg, flex: 1 }, isDriver && styles.walletCardDriver]}>
+
+                    {!isDriver && <View style={[styles.walletGlowA, { backgroundColor: isDriver ? palette.accent : membershipTone.accent }]} />}
+                    {!isDriver && <View style={[styles.walletGlowB, { backgroundColor: isDriver ? palette.accent : membershipTone.accent }]} />}
 
                     <View style={styles.walletRow}>
                       <View style={[styles.walletTextCol, { gap: 0 }]}>
                         <View style={[styles.walletHeader]}>
                           <View style={{ gap: 0 }}>
-                            <Text style={styles.walletLabel}>
+                            <Text style={[styles.walletLabel
+
+                            ]}>
                               {user?.name}
                             </Text>
                             {/* <Text style={[styles.muted]}>{user?.email}</Text> */}
                             {/* <Entypo name="info-with-circle" size={18} color={palette.muted} /> */}
                           </View>
 
-                          <View style={
+                          {!isDriver && <View style={
                             [
                               styles.levelPill,
                               { backgroundColor: membershipTone.badgeBg, borderColor: membershipTone.ring }
@@ -218,16 +226,16 @@ export default function Profile() {
                             <Text style={[styles.levelPillText, { color: membershipTone.badgeText }]}>
                               {membershipLevel === "None" ? (t("standard") ?? "Standard") : t(membershipLevel)}
                             </Text>
-                          </View>
+                          </View>}
                         </View>
 
                         <View style={[styles.walletValue, {}]}>
                           <Entypo name="wallet" size={22} color={palette.text} />
                           <View style={styles.walletValueTextRow}>
-                            <Text style={styles.walletValueText}>
+                            <Text style={[styles.walletValueText,]}>
                               {balance.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </Text>
-                            <Text style={{ fontWeight: "400", fontSize: 12 }}>
+                            <Text style={{ fontWeight: "400", fontSize: 12, color: palette.text }}>
                               {getCurrencySymbol(selectedCurrency)}
                             </Text>
                           </View>
@@ -235,7 +243,7 @@ export default function Profile() {
                       </View>
                     </View>
 
-                    {user.role !== "driver" && <View style={{ marginTop: 10 }}>
+                    {user.role === "customer" && <View style={{ marginTop: 10 }}>
                       {hasThresholds ? (
                         <>
                           <ProgressBar progress={progress} />
@@ -268,7 +276,7 @@ export default function Profile() {
                     </View>}
                   </View>
 
-                  {user.role !== "driver" && <View style={[styles.walletCard, { backgroundColor: membershipTone.cardBg, padding: 0 }]}>
+                  {user.role === "customer" && <View style={[styles.walletCard, { backgroundColor: membershipTone.cardBg, padding: 0 }]}>
                     <TouchableOpacity onPress={() => { router.push("/points") }} style={[styles.pointsBoxFull, {
                       flexDirection: 'column', padding: 10, justifyContent: 'center', alignItems: 'center'
                     }]}>
@@ -538,14 +546,14 @@ export default function Profile() {
                       <Entypo name={isRTL ? "chevron-left" : "chevron-right"} size={20} color={palette.text} />
                     </TouchableOpacity>
 
-                    {user.role !== "driver" && (
+                    {user.role === "customer" && (
                       <TouchableOpacity style={[styles.profileLink]} onPress={() => { router.push("/addresses") }} >
                         <Text style={styles.profileLinkText}>{t("savedAddresses") ?? "Addresses"}</Text>
                         <Entypo name={isRTL ? "chevron-left" : "chevron-right"} size={20} color={palette.text} />
                       </TouchableOpacity>
                     )}
 
-                    {false&&<TouchableOpacity style={[styles.profileLink]}
+                    {false && <TouchableOpacity style={[styles.profileLink]}
                       onPress={
                         () => {
                           if (!user?.emailVerified) {
@@ -938,6 +946,16 @@ const createStyles = (palette: any, isRTL: boolean, isDark: boolean, insets: any
       borderColor: hairline,
       overflow: "hidden",
       ...cardShadow,
+    },
+    walletCardDriver: {
+      borderRadius: 0,
+      padding: 0,
+      borderWidth: 0,
+      shadowColor: "transparent",
+      shadowOpacity: 0,
+      shadowRadius: 0,
+      shadowOffset: { width: 0, height: 0 },
+      elevation: 0,
     },
     walletGlowA: {
       position: "absolute",

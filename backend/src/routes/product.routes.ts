@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { unpublishProductsWithoutImages, bulkUpdateCategories, bulkUpdatePrices, createProduct, deleteProduct, getProduct, importProductsFromExcel, listAllProductsAdmin, listProducts, listProductsAdminPaginated, previewProductsImport, updateProduct } from "../controllers/productController";
+import { getProductSummary, unpublishProductsWithoutImages, bulkUpdateCategories, bulkUpdatePrices, createProduct, deleteProduct, getProduct, importProductsFromExcel, listAllProductsAdmin, listProducts, listProductsAdminPaginated, previewProductsImport, updateProduct } from "../controllers/productController";
 import { authenticate, authorize, requirePermissions } from "../middleware/auth";
 import { attachBranchContext, requireBranchContext } from "../middleware/branch";
 
@@ -8,6 +8,8 @@ const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 router.get("/", attachBranchContext, listProducts);
+router.get("/staff/catalog", authenticate, authorize("staff", "admin", "manager"), requirePermissions("products:view"), requireBranchContext, listProductsAdminPaginated);
+router.get("/summary", authenticate, authorize("admin", "manager", "staff"), requirePermissions("products:view"), requireBranchContext, getProductSummary);
 router.get(
   "/admin/all",
   authenticate,

@@ -31,6 +31,7 @@ export default function WalletScreen() {
     getMembershipLevel,
   } = useCurrency();
   const { user } = useAuth();
+  const isDriver = user?.role === "driver";
   const [profile, setProfile] = useState<any>(user);
   const styles = useMemo(() => createStyles(palette, isRTL), [palette, isRTL]);
 
@@ -146,30 +147,30 @@ export default function WalletScreen() {
       </TouchableOpacity>
       {/* <Text style={styles.title}>{t("wallet")}</Text> */}
 
-      <View style={[styles.walletCard, { backgroundColor: membershipTone.cardBg }]}>
-        <View style={[styles.walletGlowA, { backgroundColor: membershipTone.accent }]} />
-        <View style={[styles.walletGlowB, { backgroundColor: membershipTone.accent }]} />
+      <View style={[styles.walletCard, { backgroundColor: isDriver ? "#ffb347" : membershipTone.cardBg, borderColor: isDriver ? "#f59e0b" : palette.border }]}>
+        <View style={[styles.walletGlowA, { backgroundColor: isDriver ? "#ea580c" : membershipTone.accent }]} />
+        <View style={[styles.walletGlowB, { backgroundColor: isDriver ? "#ea580c" : membershipTone.accent }]} />
         <View style={styles.walletRow}>
           <View style={styles.walletTextCol}>
             <View style={styles.walletHeader}>
               <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                <Text style={styles.walletLabel}>{t("balance")}</Text>
+                <Text style={[styles.walletLabel, isDriver && { color: "#431407" }]}>{t("balance")}</Text>
                 {/* <Entypo name="info-with-circle" size={18} color={palette.muted} /> */}
               </View>
-              <View style={[styles.levelPill, { backgroundColor: membershipTone.badgeBg, borderColor: membershipTone.ring }]}>
+              {!isDriver && <View style={[styles.levelPill, { backgroundColor: membershipTone.badgeBg, borderColor: membershipTone.ring }]}>
                 <Feather name="award" size={14} color={membershipTone.badgeText} />
                 <Text style={[styles.levelPillText, { color: membershipTone.badgeText }]}>
                   {membershipLevel === "None" ? (t("standard") ?? "Standard") : membershipLevel}
                 </Text>
-              </View>
+              </View>}
             </View>
-            <Text style={styles.walletValue}>
+            <Text style={[styles.walletValue, isDriver && { color: "#431407" }]}>
               {balance.toLocaleString(undefined, { maximumFractionDigits: 2 })}{" "}
               <Text style={{ fontWeight: "400", fontSize: 18 }}>{getCurrencySymbol(selectedCurrency)}</Text>
             </Text>
           </View>
         </View>
-        <View style={{ marginTop: 10 }}>
+        {!isDriver && <View style={{ marginTop: 10 }}>
           {hasThresholds ? (
             <>
               <ProgressBar progress={progress} />
@@ -195,7 +196,7 @@ export default function WalletScreen() {
               </Text>
             </View>
           )}
-        </View>
+        </View>}
       </View>
 
       <Text style={[styles.cardTitle, { marginBottom: 8 }]}>{t("walletLedger") ?? "Wallet ledger"}</Text>

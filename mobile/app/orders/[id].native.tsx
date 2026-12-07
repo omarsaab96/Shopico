@@ -552,7 +552,9 @@ export default function OrderDetail() {
 
                   <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center', justifyContent: 'space-between', flex: 1 }}>
                     <View style={{ gap: 2 }}>
-                      <Text style={styles.addressLabel}>{driverName ? driverName : t("noAssignedDriverYet") ?? "No driver assigned yet"}</Text>
+                      <Text style={styles.addressLabel}>
+                        {driverName ? driverName : t("noAssignedDriverYet") ?? "No driver assigned yet"}
+                      </Text>
 
                       {(driverName) &&
                         <View>
@@ -660,7 +662,7 @@ export default function OrderDetail() {
                 <Money style={styles.totalText} amount={order.total || 0} currency={orderCurrency} />
               </View>
               <OrderReplacementBalance order={order} currency={orderCurrency} />
-              <View style={[styles.row, { marginBottom: 0,}]}>
+              <View style={[styles.row, { marginBottom: 0, }]}>
                 <Text style={styles.label}>{t('paymentMethod')}</Text>
                 {order.paymentMethod == 'CASH_ON_DELIVERY' && <View style={styles.valueWithIcon}>
                   <Text style={styles.value}>{t('cash')}</Text>

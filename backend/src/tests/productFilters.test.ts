@@ -1,10 +1,12 @@
+import { Category } from "../models/Category";
+import { getCategories } from "../controllers/categoryController";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { Request, Response } from "express";
 import { existsSync } from "fs";
 import mongoose, { Types } from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { Product } from "../models/Product";
-import { listProducts, listAllProductsAdmin, listProductsAdminPaginated } from "../controllers/productController";
+import { getProductSummary, listProducts, listAllProductsAdmin, listProductsAdminPaginated } from "../controllers/productController";
 
 let mongo: MongoMemoryServer;
 const branchId = new Types.ObjectId();
@@ -173,4 +175,39 @@ test.each([listAllProductsAdmin, listProductsAdminPaginated])("admin featured fi
   expect(regular).not.toContain("Other branch");
   expect(await run({})).toHaveLength(10);
   expect(await run({ isFeatured: "true", q: "missing" })).toHaveLength(0);
+});
+
+
+test("staff product summary includes unpublished and unavailable products in only the selected branch", async () => {
+  for (const [query, total] of [[{}, 10], [{ q: "Hidden" }, 1], [{ q: "[" }, 0]] as const) {
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+    const next = vi.fn();
+    await getProductSummary({ branchId: String(branchId), query } as unknown as Request, res as unknown as Response, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json.mock.calls[0][0].data.total).toBe(total);
+  }
+});
+
+
+test("category pagination preserves legacy lists, branch scope, counts, and page boundaries", async () => {
+  await Category.deleteMany({});
+  const categoryRows = await Category.insertMany(Array.from({ length: 23 }, (_, index) => ({ name: `Category ${index}`, branchId, sortOrder: index })));
+  await Category.create({ name: "Other branch category", branchId: new Types.ObjectId() });
+  await Product.updateOne({ barcode: "filter-0" }, { $set: { categories: [categoryRows[20]._id] } });
+  const run = async (query: Record<string, string>) => {
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+    const next = vi.fn();
+    await getCategories({ branchId: String(branchId), query } as unknown as Request, res as unknown as Response, next);
+    expect(next).not.toHaveBeenCalled();
+    return res.json.mock.calls[0][0].data;
+  };
+  expect(await run({})).toHaveLength(23);
+  const first = await run({ page: "1", limit: "20" });
+  const second = await run({ page: "2", limit: "20" });
+  expect(first).toMatchObject({ total: 23, hasMore: true, page: 1 });
+  expect(first.items).toHaveLength(20);
+  expect(second).toMatchObject({ total: 23, hasMore: false, page: 2 });
+  expect(second.items).toHaveLength(3);
+  expect(second.items[0].productCount).toBe(1);
+  expect(new Set([...first.items, ...second.items].map(item => String(item._id))).size).toBe(23);
 });

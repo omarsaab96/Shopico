@@ -74,8 +74,13 @@ export default function TabsLayout() {
     { name: "profile", label: t("profile"), icon: tabIcons.profile },
   ];
 
-  const screens = canDeliver ? driverScreens : customerScreens;
-  const hiddenScreens = canDeliver ? ["cart", "orders"] : ["driver"];
+  const staffScreens: TabScreen[] = [
+    { name: "store", label: t("home"), icon: tabIcons.store },
+    { name: "profile", label: t("profile"), icon: tabIcons.profile },
+  ];
+  const isStaff = user?.role === "staff";
+  const screens = isStaff ? staffScreens : canDeliver ? driverScreens : customerScreens;
+  const hiddenScreens = isStaff ? ["cart", "orders", "driver"] : canDeliver ? ["cart", "orders"] : ["driver"];
 
   const orderedScreens = isRTL ? [...screens].reverse() : screens;
 

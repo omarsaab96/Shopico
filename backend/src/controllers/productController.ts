@@ -108,6 +108,16 @@ export const listProducts = catchAsync(async (req, res) => {
     : items);
 });
 
+// Staff dashboards need totals for the whole branch, including unpublished stock.
+export const getProductSummary = catchAsync(async (req, res) => {
+  if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
+  const filter: Record<string, unknown> = { branchId: req.branchId };
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  if (q) filter.name = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+  const total = await Product.countDocuments(filter);
+  sendSuccess(res, { total });
+});
+
 export const listAllProductsAdmin = catchAsync(async (req, res) => {
   const { q, category, hasImage, isPublic, isAvailable, isFeatured, includeUnavailable } = req.query as { q?: string; category?: string; hasImage?: string; isPublic?: string; isAvailable?: string; isFeatured?: string; includeUnavailable?: string };
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
