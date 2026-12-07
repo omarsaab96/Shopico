@@ -69,7 +69,7 @@ export default function ScanScreen() {
         <Text style={styles.buttonText}>{permission.canAskAgain ? copy("Allow camera", "السماح بالكاميرا") : copy("Open settings", "فتح الإعدادات")}</Text>
       </TouchableOpacity>
     </View> : <>
-      <Text style={{ color: palette.muted, marginBottom: 12 }}>{branch.name}</Text>
+      {/* <Text style={{ color: palette.muted, marginBottom: 12 }}>{branch.name}</Text> */}
       <View style={styles.preview}>
         {focused && active && !cameraError && <CameraView style={StyleSheet.absoluteFill} facing="back" autofocus="on" enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e", "code128", "code39", "code93", "itf14", "codabar"] }}

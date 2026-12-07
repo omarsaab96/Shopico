@@ -25,10 +25,13 @@ export default function GuestPricingNotice() {
   const catalog = inTabs || ["home", "products", "categories", "cart"].includes(segments[0] || "");
   if (user || loading || !catalog || keyboardVisible) return null;
   return <View pointerEvents="box-none" style={[styles.position, { bottom: (inTabs ? 64 + insets.bottom : insets.bottom) + 12 }]}>
-    <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/auth/register")} activeOpacity={0.9} style={[styles.toast, { backgroundColor: palette.text, flexDirection: isRTL ? "row-reverse" : "row" }]}>
-      <Feather name="lock" size={18} color={palette.background} />
-      <Text style={{ color: palette.background, flex: 1, fontSize: 13, fontWeight: "700", textAlign: isRTL ? "right" : "left", lineHeight: 20 }}>{isRTL ? "أنشئ حساباً لرؤية الأسعار" : "Create an account to see prices"}</Text>
-      <Feather name={isRTL ? "arrow-left" : "arrow-right"} size={18} color={palette.background} />
+    <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/auth/register")} activeOpacity={0.9}
+    style={[styles.toast, { backgroundColor: palette.surface, flexDirection: "row" }]}>
+      <Feather name="lock" size={18} color={palette.text} />
+      <Text style={{ color: palette.text, flex: 1, fontSize: 13, fontWeight: "700", textAlign: isRTL ? "right" : "left", lineHeight: 20 }}>
+        {isRTL ? "أنشئ حساباً لرؤية الأسعار" : "Create an account to see prices"}
+      </Text>
+      <Feather name={isRTL ? "arrow-left" : "arrow-right"} size={18} color={palette.text} />
     </TouchableOpacity>
   </View>;
 }
