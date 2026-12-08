@@ -34,7 +34,6 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
   const [barcode, setBarcode] = useState("");
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
-  const [simulating, setSimulating] = useState(false);
   const canView = customer ? !user || user.role === "customer" : user?.role === "staff" && user?.permissions?.includes("products:view");
   const copy = (en: string, ar: string) => isRTL ? ar : en;
 
@@ -80,13 +79,6 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
     }).start();
   };
   const onScan = ({ data }: BarcodeScanningResult) => { void processBarcode(data); };
-  const simulateScan = async () => {
-    if (!__DEV__ || !branch || !canView || simulating || capturing || barcode) return;
-    setSimulating(true);
-    try {
-      await processBarcode("6281103290336");
-    } finally { setSimulating(false); }
-  };
   const scanAgain = () => {
     scanEpoch.current += 1; scanned.current = false;
     previewHeight.stopAnimation();
@@ -96,17 +88,12 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
   if (authLoading) return null;
   if (customer ? user && user.role !== "customer" : user?.role !== "staff") return <Redirect href="/(tabs)/store" />;
   return <Screen>
-    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
-    {customer && <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy("Back", "\u0631\u062c\u0648\u0639")} onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/store")} style={{ padding: 8 }}><Feather name={isRTL ? "arrow-right" : "arrow-left"} size={22} color={palette.text} /></TouchableOpacity>}
-    <Text style={[styles.title, { marginBottom: 0, flex: 1 }, { color: palette.text }]}>{copy("Scan", "مسح الباركود")}</Text>
-      {__DEV__ && canView &&
-      <TouchableOpacity
-      accessibilityRole="button"
-      disabled={loading || !branch || simulating || capturing || !!barcode}
-      onPress={simulateScan}
-      style={{ padding: 10, borderRadius: 12, backgroundColor: palette.card, opacity: loading || !branch || barcode ? 0.4 : 1 }}>
-        {simulating ? <ActivityIndicator color={palette.accent} /> : <Text style={{ color: palette.accent, fontWeight: "700" }}>{copy("Simulate scan", "\u0645\u062d\u0627\u0643\u0627\u0629 \u0627\u0644\u0645\u0633\u062d")}</Text>}
-      </TouchableOpacity>}
+    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 5 }}>
+      {customer && <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy("Back", "\u0631\u062c\u0648\u0639")} onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/store")} style={{ padding: 8 }}><Feather name={isRTL ? "arrow-right" : "arrow-left"} size={22} color={palette.text} /></TouchableOpacity>}
+      <Text style={[styles.title, { marginBottom: 0, flex: 1 }, { color: palette.text }]}>
+        {copy("Scan", "مسح الباركود")}
+      </Text>
+
     </View>
     <View style={styles.hint}>
       <Text style={{ color: palette.muted, lineHeight: 22 }}>
@@ -121,7 +108,7 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
       <TouchableOpacity style={[styles.button, { backgroundColor: palette.accent }]} onPress={() => { if (permission?.canAskAgain) void requestPermission(); else void Linking.openSettings(); }}>
         <Text style={styles.buttonText}>{permission?.canAskAgain ? copy("Allow camera", "السماح بالكاميرا") : copy("Open settings", "فتح الإعدادات")}</Text>
       </TouchableOpacity>
-    </View> : <View style={{flex:1,paddingBottom:user.role=="customer"?60:20,overflow:"hidden"}}>
+    </View> : <View style={{ flex: 1, paddingBottom: user.role == "customer" ? 60 : 20, overflow: "hidden" }}>
 
       <Animated.View style={[styles.preview, barcode ? [styles.snapshot, { height: previewHeight }] : null]}
         onLayout={event => {
@@ -153,7 +140,7 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
   </Screen>;
 }
 const styles = StyleSheet.create({
-  title: { fontSize: 24, fontWeight: "800", marginBottom: 0, lineHeight: 34 },
+  title: { fontSize: 24, fontWeight: "800", marginBottom: 0, lineHeight: 32 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 },
   preview: { flex: 1, minHeight: 220, backgroundColor: "#111", borderRadius: 24, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   frame: { width: "82%", height: 150, borderWidth: 2, borderColor: "#fff", borderRadius: 16 },
