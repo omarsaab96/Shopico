@@ -49,12 +49,13 @@ export default function ScanScreen() {
     return () => { controller.abort(); scanned.current = true; };
   }, [canView, refreshUser]));
 
-  const onScan = ({ data }: BarcodeScanningResult) => {
+  const searchBarcode = (data: string) => {
     const value = data.trim();
     if (scanned.current || !focused || !active || !branch || !canView || !value) return;
     scanned.current = true;
     router.push({ pathname: "/staff/[kind]", params: { kind: "products", branchId: branch._id, barcode: value } });
   };
+  const onScan = ({ data }: BarcodeScanningResult) => searchBarcode(data);
 
   if (authLoading) return null;
   if (user?.role !== "staff") return <Redirect href="/(tabs)/store" />;
