@@ -14,6 +14,7 @@ const run = (handler: any, permissions: string[], role = "staff", assigned = tru
 
 describe.each([
   [productRoutes, "/staff/catalog", "products:view"],
+  [productRoutes, "/staff/barcode", "products:view"],
   [productRoutes, "/summary", "products:view"],
   [categoryRoutes, "/staff/catalog", "categories:view"],
 ] as const)("staff catalog route %s %s", (router, path, permission) => {
@@ -33,5 +34,13 @@ test.each([[productRoutes, "products"], [categoryRoutes, "categories"]] as const
     expect(run(handler, [`${entity}:view`]).res.status).toHaveBeenCalledWith(403);
     expect(run(handler, [`${entity}:manage`]).res.status).toHaveBeenCalledWith(403);
     expect(run(handler, [`${entity}:view`, `${entity}:manage`]).next).toHaveBeenCalledOnce();
+  }
+});
+
+
+test("barcode routes reject missing values rather than listing the catalog", () => {
+  for (const [path, index] of [["/barcode", 1], ["/staff/barcode", 4]] as const) {
+    const handler = route(productRoutes, path, "get")[index].handle;
+    expect(run(handler, ["products:view"]).res.status).toHaveBeenCalledWith(400);
   }
 });
