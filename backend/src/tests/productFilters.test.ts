@@ -231,3 +231,19 @@ test("barcode scanning matches actual, legacy, and variant barcodes with branch 
   expect((await run("scan")).total).toBe(0);
   expect((await run("missing")).total).toBe(0);
 });
+
+
+test("customer barcode scanning excludes unpublished products, private variants, and other branches", async () => {
+  await Product.create({ branchId, name: "Public scan", barcode: "public-scan-code", originalBarcode: "6281103290336", price: 10 });
+  await Product.create({ branchId, name: "Private scan", barcode: "private-scan-code", originalBarcode: "6281103290336", price: 10, isPublic: false });
+  await Product.create({ branchId: new Types.ObjectId(), name: "Other branch scan", barcode: "remote-scan-code", originalBarcode: "6281103290336", price: 10 });
+  await Product.create({ branchId, name: "Variant scan", barcode: "variant-scan", price: 10, variants: [
+    { barcode: "PUBLIC-VARIANT", attributes: { size: "Small" } },
+    { barcode: "PRIVATE-VARIANT", attributes: { size: "Large" }, isPublic: false },
+  ] });
+  expect(names((await list({ barcode: "6281103290336", page: "1", limit: "20" })).items)).toEqual(["Public scan"]);
+  expect(names((await list({ barcode: "public-scan-code", page: "1" })).items)).toEqual(["Public scan"]);
+  expect(names((await list({ barcode: "PUBLIC-VARIANT", page: "1" })).items)).toEqual(["Variant scan"]);
+  expect((await list({ barcode: "PRIVATE-VARIANT", page: "1" })).total).toBe(0);
+  expect((await list({ barcode: "628110", page: "1" })).total).toBe(0);
+});

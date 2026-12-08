@@ -22,7 +22,7 @@ export default function GuestPricingNotice() {
     return () => { show.remove(); hide.remove(); };
   }, []);
   const inTabs = segments[0] === "(tabs)";
-  const catalog = inTabs || ["home", "products", "categories", "cart"].includes(segments[0] || "");
+  const catalog = inTabs || ["home", "products", "categories", "cart", "barcode-scan"].includes(segments[0] || "");
   if (user || loading || !catalog || keyboardVisible) return null;
   return <View pointerEvents="box-none" style={[styles.position, { bottom: (inTabs ? 64 + insets.bottom : insets.bottom) + 12 }]}>
     <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/auth/register")} activeOpacity={0.9}

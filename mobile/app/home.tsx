@@ -902,6 +902,13 @@ function Home() {
           </View>
         ) : null}
       </TouchableOpacity>
+      <TouchableOpacity style={styles.filterBtn} accessibilityRole="button" accessibilityLabel={isRTL ? "\u0645\u0633\u062d \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062f" : "Scan barcode"} onPress={() => {
+        Keyboard.dismiss();
+        if (selectedBranch) router.push({ pathname: "/barcode-scan", params: { branchId: selectedBranch._id } });
+        else openBranchSheet();
+      }} activeOpacity={0.9}>
+        <Feather name="maximize" size={18} color={palette.accent} />
+      </TouchableOpacity>
     </View>
   );
 

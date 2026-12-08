@@ -1,3 +1,4 @@
+import { productBarcodeFilter } from "../utils/productBarcode";
 import { parseProductUnit, ProductUnit, roundAmount } from "../utils/productUnits";
 import { catchAsync } from "../utils/catchAsync";
 import { Product, type IProduct } from "../models/Product";
@@ -38,6 +39,7 @@ const applyProductImageFilter = (filter: Record<string, unknown>, hasImage?: str
 export const listProducts = catchAsync(async (req, res) => {
   const {
     q,
+    barcode,
     category,
     hasImage,
     page: rawPage,
@@ -46,11 +48,12 @@ export const listProducts = catchAsync(async (req, res) => {
     sort,
     priceBelow,
     priceAbove,
-  } = req.query as { q?: string; category?: string; hasImage?: string; page?: string; limit?: string; includeUnavailable?: string; sort?: string; priceBelow?: string; priceAbove?: string };
+  } = req.query as { barcode?: string; q?: string; category?: string; hasImage?: string; page?: string; limit?: string; includeUnavailable?: string; sort?: string; priceBelow?: string; priceAbove?: string };
   const branchId = req.branchId || (await getDefaultBranchId());
   if (!branchId) return res.status(400).json({ success: false, message: "Branch not configured" });
   const filter: Record<string, unknown> = { branchId, isPublic: { $ne: false } };
   if (q) filter.name = { $regex: q, $options: "i" };
+  if (barcode !== undefined) Object.assign(filter, productBarcodeFilter(barcode, true));
   applyCategoryFilter(filter, category);
   applyProductImageFilter(filter, hasImage);
   if (!includeUnavailable || includeUnavailable !== "true") filter.isAvailable = true;
@@ -152,13 +155,7 @@ export const listProductsAdminPaginated = catchAsync(async (req, res) => {
   if (!req.branchId) return res.status(400).json({ success: false, message: "Branch access required" });
   const filter: Record<string, unknown> = { branchId: req.branchId };
   if (q) filter.name = { $regex: q, $options: "i" };
-  if (barcode !== undefined) {
-    const value = String(barcode).trim();
-    if (!value || value.length > 256) return res.status(400).json({ success: false, message: "Invalid barcode" });
-    // Some cameras report UPC-A as EAN-13 with a leading zero.
-    const values = /^0[0-9]{12}$/.test(value) ? [value, value.slice(1)] : /^[0-9]{12}$/.test(value) ? [value, `0${value}`] : [value];
-    filter.$or = [{ originalBarcode: { $in: values } }, { barcode: { $in: values } }, { "variants.barcode": { $in: values } }];
-  }
+  if (barcode !== undefined) Object.assign(filter, productBarcodeFilter(barcode));
   applyCategoryFilter(filter, category);
   applyProductImageFilter(filter, hasImage);
   if (isFeatured === "true") filter.isFeatured = true;
