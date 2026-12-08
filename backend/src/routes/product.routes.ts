@@ -8,6 +8,13 @@ const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 router.get("/", attachBranchContext, listProducts);
+// Dedicated paths prevent older servers from silently ignoring barcode filters.
+const requireBarcode = (req: import("express").Request, res: import("express").Response, next: import("express").NextFunction) => {
+  if (typeof req.query.barcode !== "string" || !req.query.barcode.trim()) return res.status(400).json({ success: false, message: "Barcode is required" });
+  next();
+};
+router.get("/barcode", attachBranchContext, requireBarcode, listProducts);
+router.get("/staff/barcode", authenticate, authorize("staff", "admin", "manager"), requirePermissions("products:view"), requireBranchContext, requireBarcode, listProductsAdminPaginated);
 router.get("/staff/catalog", authenticate, authorize("staff", "admin", "manager"), requirePermissions("products:view"), requireBranchContext, listProductsAdminPaginated);
 router.get("/summary", authenticate, authorize("admin", "manager", "staff"), requirePermissions("products:view"), requireBranchContext, getProductSummary);
 router.get(

@@ -1,3 +1,4 @@
+import { matchesProductBarcode } from "../lib/barcodeMatch";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -15,6 +16,7 @@ type Product = {
   _id: string; name: string; description?: string; barcode?: string; originalBarcode?: string;
   price: number; marketValue?: number; useMarketValue?: boolean; promoPrice?: number; isPromoted?: boolean; isAvailable?: boolean; isPublic?: boolean;
   unit?: ProductUnit; unitLabel?: string; images?: { url: string; fileId?: string }[];
+  variants?: { barcode?: string; isPublic?: boolean }[];
   categories?: { _id: string; name: string }[];
 };
 
@@ -41,15 +43,18 @@ export default function ScanProductResults({ barcode, branchId, customer = false
     if (!canView) return;
     const controller = new AbortController();
     busy.current = true; setLoading(true); setError(false);
-    api.get(customer ? "/products" : "/products/staff/catalog", {
+    api.get(customer ? "/products/barcode" : "/products/staff/barcode", {
       signal: controller.signal, headers: { "x-branch-id": branchId },
       params: { barcode, page, limit: 20, includeUnavailable: true },
     }).then(res => {
       if (controller.signal.aborted) return;
       const data = res.data.data;
+      if (!Array.isArray(data?.items) || !Number.isInteger(data.total) || data.total < data.items.length || data.items.some((item: Product) => !matchesProductBarcode(item, barcode, customer))) {
+        throw new Error("Invalid barcode search response");
+      }
       setItems(previous => page === 1 ? data.items : [...previous, ...data.items.filter((item: Product) => !previous.some(value => value._id === item._id))]);
       setTotal(data.total); setHasMore(data.hasMore);
-    }).catch(() => { if (!controller.signal.aborted) setError(true); })
+    }).catch(() => { if (!controller.signal.aborted) { setItems([]); setTotal(0); setHasMore(false); setError(true); } })
       .finally(() => { if (!controller.signal.aborted) { setLoading(false); busy.current = false; } });
     return () => controller.abort();
   }, [barcode, branchId, page, revision, canView, customer]);
@@ -57,7 +62,7 @@ export default function ScanProductResults({ barcode, branchId, customer = false
   if (!canView) return null;
   return <>
     <FlatList style={{ flex: 1 }} contentContainerStyle={[styles.content, customer && !user && { paddingBottom: 100 }]} data={items} keyExtractor={item => item._id}
-      ListHeaderComponent={!loading || items.length ? <Text style={{ color: palette.muted }}>{total.toLocaleString()} {copy("matching products", "منتج مطابق")}</Text> : null}
+      ListHeaderComponent={!error && (!loading || items.length) ? <Text style={{ color: palette.muted }}>{total.toLocaleString()} {copy("matching products", "منتج مطابق")}</Text> : null}
       onEndReachedThreshold={0.4} onEndReached={() => { if (hasMore && !busy.current && !loading && !error) { busy.current = true; setPage(value => value + 1); } }}
       ListEmptyComponent={!loading && !error ? <View style={styles.empty}><Feather name="search" size={28} color={palette.muted} /><Text style={{ color: palette.muted, textAlign: "center" }}>{copy("No products match this barcode in this branch.", "لا توجد منتجات مطابقة لهذا الباركود في هذا الفرع.")}</Text></View> : null}
       ListFooterComponent={<View style={{ paddingVertical: 16 }}>{loading && <ActivityIndicator color={palette.accent} />}{error && <TouchableOpacity onPress={() => setRevision(value => value + 1)}><Text style={{ color: palette.muted }}>{copy("Could not load results. Tap to retry.", "تعذر تحميل النتائج. اضغط للمحاولة مجدداً.")}</Text></TouchableOpacity>}</View>}
