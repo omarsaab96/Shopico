@@ -4709,15 +4709,16 @@ input[type="range"]::-moz-range-thumb {
 .order-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .order-item-actions button { white-space: normal; }
 
-.order-refund-dialog { box-sizing: border-box; width: min(620px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; overflow: hidden; border: 1px solid var(--gray-300); border-radius: 20px; padding: 0; background: var(--bg-card); color: var(--text-primary); }
+.order-refund-dialog { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; overflow: hidden; border: 1px solid var(--gray-300); border-radius: 16px; padding: 0; background: var(--bg-card); color: var(--text-primary); }
 .order-refund-dialog::backdrop { background: rgba(0,0,0,.6); }
-.order-refund-dialog-content { display: flex; flex-direction: column; min-width: 0; max-height: calc(100dvh - 34px); overflow-wrap: anywhere; }
-.order-refund-dialog .modal-header { flex-shrink: 0; gap: 16px; align-items: flex-start; margin: 0; padding: 16px 20px; background: #dce2e8; }
-.order-refund-dialog .modal-header h3 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.order-refund-dialog>.order-refund-dialog-content { display: flex; flex-direction: column; width: 100%; min-width: 0; max-width: 100%; max-height: calc(100dvh - 34px); overflow-wrap: anywhere; }
+.order-refund-dialog .modal-header { flex-shrink: 0; align-items: center; }
+.order-refund-dialog .modal-title { min-width: 0; }
 .order-refund-dialog .modal-header button { flex-shrink: 0; }
-.order-refund-dialog-body { min-height: 0; min-width: 0; padding: 20px; overflow-y: auto; overscroll-behavior: contain; }
-.order-refund-dialog .order-refund-editor { margin: 0; }
-.order-refund-dialog input { box-sizing: border-box; max-width: 100%; }
-.order-refund-dialog .flex { flex-wrap: wrap; }
-.order-refund-dialog .flex button { max-width: 100%; white-space: normal; }
-[data-theme="dark"] .order-refund-dialog .modal-header { background: var(--gray-300); }
+.order-refund-dialog .order-refund-dialog-body { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+.order-refund-dialog .order-refund-product { margin: 0; }
+.order-refund-dialog .order-refund-dialog-body>p { margin-top: 0; }
+.order-refund-dialog .form label { max-width: none; width: 100%; }
+.order-refund-dialog .form input { box-sizing: border-box; width: 100%; max-width: 100%; }
+.order-refund-dialog .modal-actions { flex-shrink: 0; }
+.order-refund-dialog .modal-actions button { max-width: 100%; white-space: normal; }

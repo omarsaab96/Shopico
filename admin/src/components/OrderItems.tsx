@@ -132,8 +132,11 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
       </div>}
       {success && <p className="success" role="status">{t(order.refunds?.some(refund => refund.settlementStatus === "PENDING") ? "orders.refundPending" : "orders.refundSuccess")}</p>}
       {!success && order.refunds?.some(refund => refund.settlementStatus === "PENDING") && <p role="status">{t("orders.refundPending")}</p>}
-      {editor && selectedItem && <OrderRefundModal title={`${t("orders.refundItem")}: ${itemName(selectedItem)}`} busy={busy} onClose={() => { setEditor(null); setPreview(null); setError(""); }}>
-        <div className="order-refund-editor">
+      {editor && selectedItem && <OrderRefundModal title={t("orders.refundItem")} busy={busy} onClose={() => { setEditor(null); setPreview(null); setError(""); }} actions={<>
+          <button type="button" className="ghost-btn" disabled={busy} onClick={() => { setEditor(null); setPreview(null); }}>{t("cancel")}</button>
+<button type="button" className="primary" disabled={busy || !Number.isInteger(editor.quantity) || editor.quantity <= 0 || editor.quantity > selectedItem.quantity - (selectedItem.refundedQuantity || 0)} onClick={submit}>{busy ? t("saving") : preview ? t(preview.cancelOrder ? "orders.confirmRefundAndCancel" : "orders.confirmRefund") : t("orders.previewRefund")}</button>
+        </>}>
+        <p className="muted order-refund-product">{itemName(selectedItem)}</p>
         <p className="muted">{t("orders.refundExplanation")}</p>
         <label>{t("orders.refundQuantity")} ({unitLabel(selectedItem, lang === "ar")})<input type="number" min={1} max={selectedItem.quantity - (selectedItem.refundedQuantity || 0)} step={1} value={editor.quantity} disabled={busy} onChange={event => { setEditor({ ...editor, quantity: Number(event.target.value), requestId: crypto.randomUUID() }); setPreview(null); }} /></label>
         {preview && <div className="order-refund-preview">
@@ -142,11 +145,7 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
           <div>{preview.creditWallet ? t("orders.walletCredit") : t("orders.unpaidReduction")}{preview.creditWallet && <>: <strong>{rawMoney(preview.walletAmount, preview.currency)}</strong></>}</div>
         </div>}
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="flex">
-          <button type="button" className="primary" disabled={busy || !Number.isInteger(editor.quantity) || editor.quantity <= 0 || editor.quantity > selectedItem.quantity - (selectedItem.refundedQuantity || 0)} onClick={submit}>{busy ? t("saving") : preview ? t(preview.cancelOrder ? "orders.confirmRefundAndCancel" : "orders.confirmRefund") : t("orders.previewRefund")}</button>
-          <button type="button" className="ghost-btn" disabled={busy} onClick={() => { setEditor(null); setPreview(null); }}>{t("cancel")}</button>
-        </div>
-        </div>
+
       </OrderRefundModal>}
       {!!order.refunds?.length && <div className="order-refund-history">
         <h4>{t("orders.refundHistory")}</h4>
