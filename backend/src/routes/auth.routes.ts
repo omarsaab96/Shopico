@@ -1,3 +1,4 @@
+import { getMyReferralCode } from "../services/referralService";
 import { Router } from "express";
 import { changeMyPassword, deleteMe, login, me, passwordStatus, refresh, register, sendEmailOtp, setPassword, updateMe, verifyEmailOtp } from "../controllers/authController";
 import { authenticate } from "../middleware/auth";
@@ -29,6 +30,9 @@ router.post("/logout", catchAsync(async (req, res) => {
     } catch { /* Cookie logout also works without a valid bearer token. */ }
   }
   sendSuccess(res, { loggedOut: true });
+}));
+router.get("/me/referral", authenticate, catchAsync(async (req, res) => {
+  sendSuccess(res, { referralCode: await getMyReferralCode(String(req.user!._id)) });
 }));
 router.get("/me", authenticate, me);
 router.put("/me", authenticate, updateMe);

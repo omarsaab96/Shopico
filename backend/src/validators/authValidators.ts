@@ -1,7 +1,9 @@
+import { normalizeReferralCode, REFERRAL_CODE_PATTERN } from "../utils/referrals";
 import { z } from "zod";
 import { normalizePhone } from "../utils/phone";
 
 export const registerSchema = z.object({
+  referralCode: z.string().max(64).transform(normalizeReferralCode).refine(value => !value || REFERRAL_CODE_PATTERN.test(value), "Invalid referral code").optional(),
   name: z.string().min(2),
   email: z.string().email(),
   phone: z.string().trim().min(1).max(64),

@@ -32,7 +32,7 @@ const setRefreshCookie = (res: Response, token: string) => {
 
 export const register = catchAsync(async (req: AuthRequest, res) => {
   const parsed = registerSchema.parse(req.body);
-  const result = await registerUser(parsed.name, parsed.email, parsed.password, parsed.phone, parsed.phoneCountry);
+  const result = await registerUser(parsed.name, parsed.email, parsed.password, parsed.phone, parsed.phoneCountry, parsed.referralCode);
   setRefreshCookie(res, result.refreshToken);
   sendSuccess(res, { user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken }, "Registered", 201);
 });

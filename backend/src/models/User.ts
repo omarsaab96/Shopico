@@ -1,8 +1,11 @@
+import { createReferralCode } from "../utils/referrals";
 import { notificationOutbox } from "../notifications/outbox";
 import mongoose, { Document, Schema, Types } from "mongoose";
 import { DriverStatus, UserRole } from "../types";
 
 export interface IUser extends Document {
+  referralCode?: string;
+  referredBy?: Types.ObjectId | string;
   name: string;
   email: string;
   phone?: string;
@@ -34,6 +37,8 @@ export interface IUser extends Document {
 
 const UserSchema = new Schema<IUser>(
   {
+    referralCode: { type: String, unique: true, sparse: true, default: createReferralCode, immutable: true },
+    referredBy: { type: Schema.Types.ObjectId, ref: "User", immutable: true },
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true, index: true },
     phone: { type: String },

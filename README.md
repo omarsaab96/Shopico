@@ -195,3 +195,12 @@ The admin **Restock requests** page requires `restocks:view`. Users also granted
 Grant the new permissions through user permission management after deploying the backend, admin and mobile changes. Existing accounts keep their permissions until explicitly updated.
 
 In admin order details, click an item row or picture (or focus the row and press Enter) to show item details beside the existing table in an equal-width split. Select another table row to switch items; close the details with × to restore the full-width table. Quantity, unit and price come from the order; product images and descriptions reflect the current catalog.
+
+
+## Referral registration
+
+All signed-in users can open **Profile → Invite a friend** for their personal QR code and permanent 12-character referral code, with copy/share actions. The QR contains `shopico://auth/register?referralCode=CODE`; registration accepts either scanning that invite or typing the code into the optional referral field. Codes are case-insensitive and surrounding spaces are ignored. Invalid or deleted-account codes must be corrected or cleared before registration.
+
+`GET /api/auth/me/referral` assigns a code once to older accounts and returns the existing code on subsequent visits. New accounts receive their own code automatically. Registration stores the inviter in `User.referredBy`; profile edits cannot change that relationship or the user's code. A unique sparse MongoDB index enforces code uniqueness. No rewards or wallet credits are awarded by this feature.
+
+Deploy the backend and mobile changes together and install the updated mobile dependencies. QR generation runs locally with the existing SVG support; scanning uses the existing camera module. Manual entry remains available when camera access is denied. Camera behavior and deep links should be smoke-tested on an installed app.

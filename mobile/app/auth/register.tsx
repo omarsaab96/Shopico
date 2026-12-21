@@ -1,8 +1,10 @@
+import ReferralQrScanner from "../../components/ReferralQrScanner";
+import { normalizeReferralCode, parseReferralQr, validReferralCode } from "../../lib/referral";
 import { TextInput } from "../../components/TextInput";
 import { BottomSheetModal } from "../../components/BottomSheetModal";
 import { Link, useRouter, useLocalSearchParams } from "expo-router";
-import { useMemo, useState, useRef, useCallback } from "react";
-import { View, Image, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import { View, Image, StyleSheet, TouchableOpacity, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import Button from "../../components/Button";
 import Text from "../../components/Text";
 import api, { storeTokens } from "../../lib/api";
@@ -17,10 +19,15 @@ import PhoneFields from "../../components/PhoneFields";
 import { normalizePhone, type CountryCode } from "../../lib/phone";
 
 export default function Register() {
-  const params = useLocalSearchParams<{ email?: string }>();
+  const params = useLocalSearchParams<{ email?: string; referralCode?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { setUserProfile, logout } = useAuth();
+  const [referralCode, setReferralCode] = useState("");
+  const [scanningReferral, setScanningReferral] = useState(false);
+  useEffect(() => {
+    if (typeof params.referralCode === "string") setReferralCode(parseReferralQr(params.referralCode) || params.referralCode.slice(0, 64));
+  }, [params.referralCode]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState(params.email || "");
   const [password, setPassword] = useState("");
@@ -50,17 +57,20 @@ export default function Register() {
     if (!normalized) { setError(t("invalidPhone")); return; }
     const confirmation = normalizePhone(confirmPhone, phoneCountry);
     if (!confirmation || normalized.phone !== confirmation.phone) { setError(t("phonesMismatch")); return; }
+    const normalizedReferral = normalizeReferralCode(referralCode);
+    if (normalizedReferral && !validReferralCode(normalizedReferral)) { setError(t("invalidReferralCode")); return; }
     setLoggingIn(true);
     setError("");
     try {
-      const res = await api.post("/auth/register", { name, email, password, phone, phoneCountry, confirmPhone });
+      const res = await api.post("/auth/register", { name, email, password, phone, phoneCountry, confirmPhone, ...(normalizedReferral ? { referralCode: normalizedReferral } : {}) });
       const { accessToken, refreshToken, user } = res.data.data;
       await storeTokens(accessToken, refreshToken);
       setUserProfile(user);
       router.replace("/(tabs)/store");
-    } catch (err) {
-      console.error(err);
-      setError(t("registerFailed"));
+    } catch (err: any) {
+      const message = err?.response?.data?.message;
+      const invalidReferral = message === "Invalid referral code" || err?.response?.data?.errors?.some?.((issue: any) => issue.path?.includes("referralCode"));
+      setError(t(invalidReferral ? "invalidReferralCode" : "registerFailed"));
     } finally {
       setLoggingIn(false);
     }
@@ -87,6 +97,7 @@ export default function Register() {
 
   return (
     <>
+      {scanningReferral && <ReferralQrScanner onClose={() => setScanningReferral(false)} onScanned={code => { setReferralCode(code); setScanningReferral(false); setError(""); }} />}
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <View style={{ flexGrow: 1, justifyContent: 'space-between', position: 'relative', gap: 24 }}>
@@ -145,6 +156,13 @@ export default function Register() {
                       <AntDesign name="eye" size={20} color="black" />
                     }
                   </TouchableOpacity>
+                </View>
+                <View style={{ gap: 8 }}>
+                  <Text style={{ color: palette.muted }}>{t("referralCodeOptional")}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <TextInput accessibilityLabel={t("referralCodeOptional")} style={[styles.input, { flex: 1, writingDirection: "ltr", textAlign: "left" }]} value={referralCode} onChangeText={value => setReferralCode(value.toUpperCase())} placeholder={t("enterReferralCode")} placeholderTextColor={palette.muted} autoCapitalize="characters" autoCorrect={false} maxLength={64} editable={!loggingIn} />
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanReferralQr")} disabled={loggingIn} onPress={() => { Keyboard.dismiss(); setScanningReferral(true); }} style={[styles.iconButton, { borderRadius: 12, width: 48, height: 48 }]}><AntDesign name="qrcode" size={24} color={palette.accent} /></TouchableOpacity>
+                  </View>
                 </View>
               </View>
 

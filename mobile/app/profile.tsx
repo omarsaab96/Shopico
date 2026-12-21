@@ -546,6 +546,11 @@ export default function Profile() {
                       <Entypo name={isRTL ? "chevron-left" : "chevron-right"} size={20} color={palette.text} />
                     </TouchableOpacity>
 
+                    <TouchableOpacity accessibilityRole="button" style={styles.profileLink} onPress={() => router.push("/invite-friend")}>
+                      <Text style={styles.profileLinkText}>{t("inviteFriend")}</Text>
+                      <Entypo name={isRTL ? "chevron-left" : "chevron-right"} size={20} color={palette.text} />
+                    </TouchableOpacity>
+
                     {user.role === "customer" && (
                       <TouchableOpacity style={[styles.profileLink]} onPress={() => { router.push("/addresses") }} >
                         <Text style={styles.profileLinkText}>{t("savedAddresses") ?? "Addresses"}</Text>

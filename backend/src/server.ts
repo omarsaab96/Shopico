@@ -1,3 +1,4 @@
+import { User } from "./models/User";
 import { activateNotifications, startNotificationWorker } from "./notifications/worker";
 import mongoose from "mongoose";
 import app from "./app";
@@ -11,6 +12,7 @@ const start = async () => {
   try {
     await mongoose.connect(env.mongoUri);
     console.log("Mongo connected");
+    await User.collection.createIndex({ referralCode: 1 }, { unique: true, sparse: true });
     await ensureDefaultBranchSetup();
     await ensureCategoryIndexes();
     await ensureProductIndexes();

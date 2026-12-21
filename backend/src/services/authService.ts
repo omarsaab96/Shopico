@@ -1,3 +1,4 @@
+import { normalizeReferralCode, REFERRAL_CODE_PATTERN } from "../utils/referrals";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { User } from "../models/User";
@@ -10,13 +11,19 @@ import { normalizePhone } from "../utils/phone";
 export const createPasswordSetupToken = () => crypto.randomBytes(32).toString("hex");
 export const getPasswordSetupExpiry = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-export const registerUser = async (name: string, email: string, password: string, phone: string, phoneCountry: string) => {
+export const registerUser = async (name: string, email: string, password: string, phone: string, phoneCountry: string, referralCode?: string) => {
   const normalizedPhone = normalizePhone(phone, phoneCountry);
   if (!normalizedPhone) throw { status: 400, message: "Invalid phone number" };
   const normalizedEmail = email.toLowerCase();
   const existing = await User.findOne({ email: normalizedEmail });
   if (existing) {
     throw { status: 400, message: "Email already registered" };
+  }
+  const code = referralCode ? normalizeReferralCode(referralCode) : "";
+  const referrer = code && REFERRAL_CODE_PATTERN.test(code)
+    ? await User.findOne({ referralCode: code, deletedAt: null }).select("_id email") : null;
+  if (code && (!referrer || referrer.email === normalizedEmail)) {
+    throw { status: 400, code: "INVALID_REFERRAL_CODE", message: "Invalid referral code" };
   }
   const hashed = await bcrypt.hash(password, 10);
   const defaultBranchId = await getDefaultBranchId();
@@ -27,6 +34,7 @@ export const registerUser = async (name: string, email: string, password: string
     ...normalizedPhone,
     phoneVerified: false,
     role: "customer",
+    ...(referrer ? { referredBy: referrer._id } : {}),
     branchIds: defaultBranchId ? [defaultBranchId] : [],
   });
   await Wallet.create({ user: user._id, balance: 0 });
