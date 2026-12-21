@@ -6,6 +6,7 @@ import { useI18n } from "./context/I18nContext";
 import RequirePermission from "./components/RequirePermission";
 import RequireBranch from "./components/RequireBranch";
 
+const RestocksPage = lazy(() => import("./pages/Restocks"));
 const CashSettlementsPage = lazy(() => import("./pages/CashSettlements"));
 const LoginPage = lazy(() => import("./pages/Login"));
 const DashboardPage = lazy(() => import("./pages/Dashboard"));
@@ -122,6 +123,7 @@ const App = () => {
               }
             />
             <Route path="account-activity" element={<BranchScoped><AccountActivityPage /></BranchScoped>} />
+            <Route path="restocks" element={<RequirePermission anyOf={["restocks:view"]}><BranchScoped><RestocksPage /></BranchScoped></RequirePermission>} />
             <Route path="cash-settlements" element={<RequirePermission anyOf={["cash-settlements:view"]}><BranchScoped><CashSettlementsPage /></BranchScoped></RequirePermission>} />
             <Route
               path="wallet"

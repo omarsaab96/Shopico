@@ -1,3 +1,4 @@
+import RestockRequestModal from "./RestockRequestModal";
 import { matchesProductBarcode } from "../lib/barcodeMatch";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Image, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -33,6 +34,7 @@ export default function ScanProductResults({ barcode, branchId, customer = false
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [restocking, setRestocking] = useState<Product | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const busy = useRef(false);
   const canView = customer ? !user || user.role === "customer" : user?.role === "staff" && user.permissions?.includes("products:view");
@@ -86,10 +88,12 @@ export default function ScanProductResults({ barcode, branchId, customer = false
           <Text style={{ color: palette.muted, fontSize: 12 }}>{item.isAvailable ? copy("Available", "متاح") : copy("Unavailable", "غير متاح")}{item.isPublic === false ? ` · ${copy("Unpublished", "غير منشور")}` : ""}</Text>
           {!!item.originalBarcode && <Text style={{ color: palette.muted, fontSize: 11 }}>{item.originalBarcode}</Text>}
         </View>
+        {!customer && user?.permissions?.includes("restocks:create") && <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy("Request restock", "طلب تزويد المخزون")} onPress={() => setRestocking(item)} style={[styles.edit, { backgroundColor: palette.surface }]}><Feather name="package" size={18} color={palette.accent} /></TouchableOpacity>}
         {canManage && <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${copy("Edit", "تعديل")} ${item.name}`} onPress={() => setEditing(item)} style={[styles.edit, { backgroundColor: palette.surface }]}><Feather name="edit-2" size={18} color={palette.accent} /></TouchableOpacity>}
       </View>;
         return customer ? <TouchableOpacity accessibilityRole="button" onPress={() => router.push(`/products/${item._id}`)}>{content}</TouchableOpacity> : content;
       }} />
+    {restocking && <RestockRequestModal product={restocking} branchId={branchId} onClose={() => setRestocking(null)} />}
     <StaffCatalogEditor kind="products" branchId={branchId} entry={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setPage(1); setItems([]); setRevision(value => value + 1); }} />
   </>;
 }

@@ -1,3 +1,4 @@
+import OrderItemViewer from "./OrderItemViewer";
 import ReplacementItemModal from "./ReplacementItemModal";
 import ModalSurface from "./ModalSurface";
 import { unitLabel } from "../utils/productUnits";
@@ -17,6 +18,7 @@ type Props = {
 
 export default function OrderItems({ order, canRefund, onChange, formatMoney, currencySymbol }: Props) {
   const { t, lang } = useI18n();
+  const [viewIndex, setViewIndex] = useState<number | null>(null);
   const [choiceIndex, setChoiceIndex] = useState<number | null>(null);
   const [replacementIndex, setReplacementIndex] = useState<number | null>(null);
   const [editor, setEditor] = useState<{ itemIndex: number; quantity: number; requestId: string } | null>(null);
@@ -88,16 +90,17 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
           const label = variantLabel(item);
           const image = itemVariant(item)?.images?.[0]?.url
             || (typeof item.product === "object" ? item.product?.images?.[0]?.url : undefined);
-          return <tr key={index}>
+          return <tr key={index} className="order-item-clickable" tabIndex={0} aria-label={itemName(item)} onClick={() => setViewIndex(index)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewIndex(index); } }}>
             <td><div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {image && <img src={image} alt={label || name(item.product)} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />}
               <div>{name(item.product)}{label && <div className="muted">{label}</div>}</div>
             </div></td><td>{formatMoney(item.price)} / 1 {unitLabel(item, lang === "ar")}</td><td>{remaining} / {item.quantity} {unitLabel(item, lang === "ar")}</td>
             <td>{item.refundedQuantity || 0} {unitLabel(item, lang === "ar")}</td><td>{formatMoney(item.price * remaining)}</td>
-            {eligible && <td><button type="button" className="ghost-btn" disabled={busy || hasPendingRefund || remaining <= 0} onClick={() => { if (order.acceptReplacements) { setEditor(null); setChoiceIndex(index); } else setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() }); setPreview(null); setError(""); setSuccess(false); }}>{t("orders.refundItem")}</button></td>}
+            {eligible && <td><button type="button" className="ghost-btn" disabled={busy || hasPendingRefund || remaining <= 0} onClick={event => { event.stopPropagation(); if (order.acceptReplacements) { setEditor(null); setChoiceIndex(index); } else setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() }); setPreview(null); setError(""); setSuccess(false); }}>{t("orders.refundItem")}</button></td>}
           </tr>;
         })}</tbody>
       </table>
+      {viewIndex !== null && <OrderItemViewer order={order} initialIndex={viewIndex} onClose={() => setViewIndex(null)} formatMoney={formatMoney} />}
       {choiceIndex !== null && <div className="modal-backdrop" onClick={() => setChoiceIndex(null)}>
         <ModalSurface className="modal" role="dialog" aria-modal="true" aria-labelledby="replace-or-refund-title" onClick={event => event.stopPropagation()}>
           <div className="modal-header"><div id="replace-or-refund-title" className="modal-title">{t("orders.replaceOrRefund")}</div><button type="button" className="ghost-btn" onClick={() => setChoiceIndex(null)}>{t("close")}</button></div>

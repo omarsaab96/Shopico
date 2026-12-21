@@ -469,3 +469,14 @@ export const replaceOrderItem = async (orderId: string, payload: ReplacementInpu
   const res = await api.post<{ data: Order }>(`/orders/${orderId}/replace-item`, payload);
   return res.data.data;
 };
+
+export interface RestockEntry {
+  _id: string; productName: string; barcode?: string; quantity: number; unit: string; note: string;
+  status: "PENDING" | "ACQUIRED" | "CANCELLED"; createdAt: string; resolvedAt?: string;
+  requestedBy?: { name: string } | null; resolvedBy?: { name: string } | null;
+  product?: { images?: { url: string }[] } | null;
+}
+export const fetchRestocks = async (branchId: string, page: number, status: string, signal?: AbortSignal) =>
+  (await api.get<{ data: { items: RestockEntry[]; total: number } }>("/restocks", { headers: { "x-branch-id": branchId }, params: { page, status: status || undefined }, signal })).data.data;
+export const resolveRestock = async (branchId: string, id: string, status: "ACQUIRED" | "CANCELLED") =>
+  api.patch(`/restocks/${id}`, { status }, { headers: { "x-branch-id": branchId } });

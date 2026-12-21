@@ -8,6 +8,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { useBranch } from "../context/BranchContext";
 
 const navItems = [
+  { to: "/restocks", key: "restocks", label: "Restock requests", permissions: ["restocks:view"] },
   { to: "/account-activity", key: "accountActivity", label: "Account activity", permissions: [] },
   { to: "/", key: "dashboard", label: "Dashboard", permissions: ["dashboard:view"] },
   { to: "/products", key: "products", label: "Products", permissions: ["products:view"] },

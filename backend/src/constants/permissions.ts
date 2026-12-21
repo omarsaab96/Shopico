@@ -1,5 +1,8 @@
 export const PERMISSIONS = [
   "dashboard:view",
+  "restocks:create",
+  "restocks:view",
+  "restocks:manage",
   "products:view",
   "products:manage",
   "products:import",

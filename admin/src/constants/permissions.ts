@@ -11,6 +11,9 @@ export const PERMISSION_GROUPS = [
     key: "catalog",
     labelKey: "perm.group.catalog",
     permissions: [
+      { key: "restocks:create", labelKey: "perm.restocks.create" },
+      { key: "restocks:view", labelKey: "perm.restocks.view" },
+      { key: "restocks:manage", labelKey: "perm.restocks.manage" },
       { key: "products:view", labelKey: "perm.products.view" },
       { key: "products:manage", labelKey: "perm.products.manage" },
       { key: "products:import", labelKey: "perm.products.import" },

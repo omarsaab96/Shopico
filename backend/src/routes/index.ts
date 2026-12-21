@@ -1,3 +1,4 @@
+import restockRoutes from "./restock.routes";
 import notificationCampaignRoutes from "./notificationCampaign.routes";
 import cashSettlementRoutes from "./cashSettlement.routes";
 import notificationRoutes from "./notification.routes";
@@ -22,6 +23,7 @@ import currencyRoutes from "./currency.routes";
 import bannerRoutes from "./banner.routes";
 
 const router = Router();
+router.use("/restocks", restockRoutes);
 router.use("/banners", bannerRoutes);
 
 router.get("/health", (_req, res) => res.json({ success: true, message: "OK" }));

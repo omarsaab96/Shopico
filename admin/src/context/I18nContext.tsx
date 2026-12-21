@@ -4,6 +4,10 @@ type Language = "en" | "ar";
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
+    "nav.restocks": "Restock requests",
+    "perm.restocks.create": "Request restock",
+    "perm.restocks.view": "View restock requests",
+    "perm.restocks.manage": "Manage restock requests",
     "usersPagination.label": "Users pagination",
     "usersPagination.summary": "Showing {from}–{to} of {total} users",
     "usersPagination.previous": "Previous",
@@ -603,6 +607,10 @@ const translations: Record<Language, Record<string, string>> = {
   },
 
   ar: {
+    "nav.restocks": "طلبات التزويد",
+    "perm.restocks.create": "طلب تزويد المخزون",
+    "perm.restocks.view": "عرض طلبات التزويد",
+    "perm.restocks.manage": "إدارة طلبات التزويد",
     "usersPagination.label": "صفحات المستخدمين",
     "usersPagination.summary": "عرض {from}–{to} من أصل {total} مستخدم",
     "usersPagination.previous": "السابق",

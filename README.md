@@ -184,3 +184,14 @@ production; a 429 response includes `Retry-After` and a JSON error message.
     on the VPS run:
     ```
     pm2 logs shopico-backend -2000
+
+
+## Restock requests
+
+Staff with `products:view` and `restocks:create` can scan a product and use the package button to request restocking. Enter a positive quantity and choose pieces/boxes, grams/kilograms/boxes, or millilitres/litres/boxes according to the product's selling unit. Pieces and boxes require whole quantities; measured units allow decimals. Optional notes can specify box contents or purchasing instructions.
+
+The admin **Restock requests** page requires `restocks:view`. Users also granted `restocks:manage` can mark pending requests acquired or cancelled. Requests are scoped to assigned branches and record the product name, quantity, selected unit, requester, timestamps and resolving user. Resolution does not change inventory or product availability. Box sizes are not automatically converted.
+
+Grant the new permissions through user permission management after deploying the backend, admin and mobile changes. Existing accounts keep their permissions until explicitly updated.
+
+In admin order details, click an item row or picture (or focus the row and press Enter) to open the item viewer. The left list switches between ordered items. Quantity, unit and price come from the order; product images and descriptions reflect the current catalog.
