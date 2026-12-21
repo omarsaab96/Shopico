@@ -1,16 +1,29 @@
 import ReferralQrScanner from "../../components/ReferralQrScanner";
-import { normalizeReferralCode, parseReferralQr, validReferralCode } from "../../lib/referral";
+import {
+  normalizeReferralCode,
+  parseReferralQr,
+  validReferralCode,
+} from "../../lib/referral";
 import { TextInput } from "../../components/TextInput";
 import { BottomSheetModal } from "../../components/BottomSheetModal";
 import { Link, useRouter, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
-import { View, Image, StyleSheet, TouchableOpacity, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import {
+  View,
+  Image,
+  StyleSheet,
+  TouchableOpacity,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from "react-native";
 import Button from "../../components/Button";
 import Text from "../../components/Text";
 import api, { storeTokens } from "../../lib/api";
 import { useTheme } from "../../lib/theme";
 import { useI18n } from "../../lib/i18n";
-import AntDesign from '@expo/vector-icons/AntDesign';
+import AntDesign from "@expo/vector-icons/AntDesign";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../lib/auth";
 import { BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
@@ -19,14 +32,21 @@ import PhoneFields from "../../components/PhoneFields";
 import { normalizePhone, type CountryCode } from "../../lib/phone";
 
 export default function Register() {
-  const params = useLocalSearchParams<{ email?: string; referralCode?: string }>();
+  const params = useLocalSearchParams<{
+    email?: string;
+    referralCode?: string;
+  }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { setUserProfile, logout } = useAuth();
   const [referralCode, setReferralCode] = useState("");
   const [scanningReferral, setScanningReferral] = useState(false);
   useEffect(() => {
-    if (typeof params.referralCode === "string") setReferralCode(parseReferralQr(params.referralCode) || params.referralCode.slice(0, 64));
+    if (typeof params.referralCode === "string")
+      setReferralCode(
+        parseReferralQr(params.referralCode) ||
+          params.referralCode.slice(0, 64),
+      );
   }, [params.referralCode]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState(params.email || "");
@@ -38,7 +58,10 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const { palette } = useTheme();
   const { t, lang, setLang, isRTL } = useI18n();
-  const styles = useMemo(() => createStyles(palette, isRTL, insets), [palette, isRTL, insets]);
+  const styles = useMemo(
+    () => createStyles(palette, isRTL, insets),
+    [palette, isRTL, insets],
+  );
   const sheetRef = useRef<BottomSheetModal>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -54,22 +77,43 @@ export default function Register() {
       return;
     }
     const normalized = normalizePhone(phone, phoneCountry);
-    if (!normalized) { setError(t("invalidPhone")); return; }
+    if (!normalized) {
+      setError(t("invalidPhone"));
+      return;
+    }
     const confirmation = normalizePhone(confirmPhone, phoneCountry);
-    if (!confirmation || normalized.phone !== confirmation.phone) { setError(t("phonesMismatch")); return; }
+    if (!confirmation || normalized.phone !== confirmation.phone) {
+      setError(t("phonesMismatch"));
+      return;
+    }
     const normalizedReferral = normalizeReferralCode(referralCode);
-    if (normalizedReferral && !validReferralCode(normalizedReferral)) { setError(t("invalidReferralCode")); return; }
+    if (normalizedReferral && !validReferralCode(normalizedReferral)) {
+      setError(t("invalidReferralCode"));
+      return;
+    }
     setLoggingIn(true);
     setError("");
     try {
-      const res = await api.post("/auth/register", { name, email, password, phone, phoneCountry, confirmPhone, ...(normalizedReferral ? { referralCode: normalizedReferral } : {}) });
+      const res = await api.post("/auth/register", {
+        name,
+        email,
+        password,
+        phone,
+        phoneCountry,
+        confirmPhone,
+        ...(normalizedReferral ? { referralCode: normalizedReferral } : {}),
+      });
       const { accessToken, refreshToken, user } = res.data.data;
       await storeTokens(accessToken, refreshToken);
       setUserProfile(user);
       router.replace("/(tabs)/store");
     } catch (err: any) {
       const message = err?.response?.data?.message;
-      const invalidReferral = message === "Invalid referral code" || err?.response?.data?.errors?.some?.((issue: any) => issue.path?.includes("referralCode"));
+      const invalidReferral =
+        message === "Invalid referral code" ||
+        err?.response?.data?.errors?.some?.((issue: any) =>
+          issue.path?.includes("referralCode"),
+        );
       setError(t(invalidReferral ? "invalidReferralCode" : "registerFailed"));
     } finally {
       setLoggingIn(false);
@@ -77,12 +121,18 @@ export default function Register() {
   };
 
   const goToLogin = () => {
-    router.push("/auth/login")
-  }
+    router.push("/auth/login");
+  };
 
   const renderBackdrop = useCallback(
-    (props: any) => <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} />,
-    []
+    (props: any) => (
+      <BottomSheetBackdrop
+        {...props}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+      />
+    ),
+    [],
   );
 
   const selectLanguage = (code: "en" | "ar") => {
@@ -97,16 +147,52 @@ export default function Register() {
 
   return (
     <>
-      {scanningReferral && <ReferralQrScanner onClose={() => setScanningReferral(false)} onScanned={code => { setReferralCode(code); setScanningReferral(false); setError(""); }} />}
-      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <View style={{ flexGrow: 1, justifyContent: 'space-between', position: 'relative', gap: 24 }}>
-            <Image source={require('../../assets/watermark4.png')} style={styles.watermark} />
+      {scanningReferral && (
+        <ReferralQrScanner
+          onClose={() => setScanningReferral(false)}
+          onScanned={(code) => {
+            setReferralCode(code);
+            setScanningReferral(false);
+            setError("");
+          }}
+        />
+      )}
+      <KeyboardAvoidingView
+        style={styles.safe}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View
+            style={{
+              flexGrow: 1,
+              justifyContent: "space-between",
+              position: "relative",
+              gap: 24,
+            }}
+          >
+            <Image
+              source={require("../../assets/watermark4.png")}
+              style={styles.watermark}
+            />
 
             <View style={{}}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 18,
+                }}
+              >
                 <View style={{ width: 40 }}></View>
-                <Image source={require('../../assets/shopico_logo-black.png')} style={styles.logo} />
+                <Image
+                  source={require("../../assets/shopico_logo-black.png")}
+                  style={styles.logo}
+                />
                 <TouchableOpacity
                   style={styles.iconButton}
                   onPress={() => sheetRef.current?.present()}
@@ -119,7 +205,9 @@ export default function Register() {
               </View>
 
               <View style={styles.hero}>
-                <Text weight="bold" style={styles.title}>{t("register")}</Text>
+                <Text weight="bold" style={styles.title}>
+                  {t("register")}
+                </Text>
               </View>
 
               <View style={styles.card}>
@@ -138,9 +226,18 @@ export default function Register() {
                   placeholderTextColor={palette.muted}
                   autoCapitalize="none"
                 />
-                <PhoneFields country={phoneCountry} onCountryChange={setPhoneCountry} phone={phone} onPhoneChange={setPhone}
-                  confirmPhone={confirmPhone} onConfirmPhoneChange={setConfirmPhone} />
-                <View style={{ position: 'relative' }}>
+
+                <PhoneFields
+                  country={phoneCountry}
+                  onCountryChange={setPhoneCountry}
+                  phone={phone}
+                  onPhoneChange={setPhone}
+                  confirmPhone={confirmPhone}
+                  onConfirmPhoneChange={setConfirmPhone}
+                  showLabel={false}
+                />
+
+                <View style={{ position: "relative" }}>
                   <TextInput
                     style={styles.input}
                     value={password}
@@ -149,19 +246,58 @@ export default function Register() {
                     secureTextEntry={!showPassword}
                     placeholderTextColor={palette.muted}
                   />
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.toggle}>
-                    {showPassword ?
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    style={styles.toggle}
+                  >
+                    {showPassword ? (
                       <AntDesign name="eye-invisible" size={20} color="black" />
-                      :
+                    ) : (
                       <AntDesign name="eye" size={20} color="black" />
-                    }
+                    )}
                   </TouchableOpacity>
                 </View>
                 <View style={{ gap: 8 }}>
-                  <Text style={{ color: palette.muted }}>{t("referralCodeOptional")}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                    <TextInput accessibilityLabel={t("referralCodeOptional")} style={[styles.input, { flex: 1, writingDirection: "ltr", textAlign: "left" }]} value={referralCode} onChangeText={value => setReferralCode(value.toUpperCase())} placeholder={t("enterReferralCode")} placeholderTextColor={palette.muted} autoCapitalize="characters" autoCorrect={false} maxLength={64} editable={!loggingIn} />
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanReferralQr")} disabled={loggingIn} onPress={() => { Keyboard.dismiss(); setScanningReferral(true); }} style={[styles.iconButton, { borderRadius: 12, width: 48, height: 48 }]}><AntDesign name="qrcode" size={24} color={palette.accent} /></TouchableOpacity>
+                  <Text style={{ color: palette.muted }}>
+                    {t("referralCodeOptional")}
+                  </Text>
+                  <View style={{ position: "relative" }}>
+                    <TextInput
+                      accessibilityLabel={t("referralCodeOptional")}
+                      style={[
+                        styles.input,
+                        {
+                          paddingLeft: isRTL ? 44 : 12,
+                          paddingRight: isRTL ? 12 : 44,
+                        },
+                      ]}
+                      value={referralCode}
+                      onChangeText={(value) =>
+                        setReferralCode(value.toUpperCase())
+                      }
+                      placeholder={t("enterReferralCode")}
+                      placeholderTextColor={palette.muted}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={64}
+                      editable={!loggingIn}
+                    />
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={t("scanReferralQr")}
+                      disabled={loggingIn}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setScanningReferral(true);
+                      }}
+                      style={styles.toggle}
+                    >
+                      <AntDesign
+                        name="qrcode"
+                        size={20}
+                        color="black"
+                      />
+                    </TouchableOpacity>
                   </View>
                 </View>
               </View>
@@ -177,25 +313,61 @@ export default function Register() {
             </View>
 
             <View style={{ gap: 10 }}>
-              <Button title={loggingIn ? t("loggingIn") : t("register")} onPress={submit} disabled={loggingIn} />
+              <Button
+                title={loggingIn ? t("loggingIn") : t("register")}
+                onPress={submit}
+                disabled={loggingIn}
+              />
 
-              <View style={[styles.row, { justifyContent: 'center' }]}>
-                <View style={{ flexDirection: 'row', gap: 5, alignItems: 'baseline' }}>
+              <View style={[styles.row, { justifyContent: "center" }]}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    gap: 5,
+                    alignItems: "baseline",
+                  }}
+                >
                   <Text>{t("alreadyHaveAnAccount")}</Text>
-                  <TouchableOpacity onPress={goToLogin} >
+                  <TouchableOpacity onPress={goToLogin}>
                     <Text style={styles.link}>{t("login")}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'center', marginVertical: 10 }}>
-                <View style={{ flex: 1, height: 1, backgroundColor: palette.border }}></View>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  justifyContent: "center",
+                  marginVertical: 10,
+                }}
+              >
+                <View
+                  style={{
+                    flex: 1,
+                    height: 1,
+                    backgroundColor: palette.border,
+                  }}
+                ></View>
                 <Text>{t("or")}</Text>
-                <View style={{ flex: 1, height: 1, backgroundColor: palette.border }}></View>
+                <View
+                  style={{
+                    flex: 1,
+                    height: 1,
+                    backgroundColor: palette.border,
+                  }}
+                ></View>
               </View>
 
-              <TouchableOpacity style={styles.secondaryCta} onPress={continueAsGuest} disabled={loggingIn}>
-                <Text style={styles.secondaryCtaText}>{t("continueAsGuest") ?? "Continue as guest"}</Text>
+              <TouchableOpacity
+                style={styles.secondaryCta}
+                onPress={continueAsGuest}
+                disabled={loggingIn}
+              >
+                <Text style={styles.secondaryCtaText}>
+                  {t("continueAsGuest") ?? "Continue as guest"}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -204,12 +376,17 @@ export default function Register() {
               // snapPoints={["28%"]}
               enablePanDownToClose
               backdropComponent={renderBackdrop}
-              backgroundStyle={{ backgroundColor: palette.card, borderRadius: 20 }}
+              backgroundStyle={{
+                backgroundColor: palette.card,
+                borderRadius: 20,
+              }}
               handleIndicatorStyle={{ backgroundColor: palette.muted }}
             >
               <BottomSheetView style={styles.sheetContainer}>
-                <Text weight="bold" style={styles.sheetTitle}>{t("language")}</Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Text weight="bold" style={styles.sheetTitle}>
+                  {t("language")}
+                </Text>
+                <View style={{ flexDirection: "row", gap: 10 }}>
                   {languages.map((item) => {
                     const active = lang === item.code;
                     return (
@@ -219,7 +396,14 @@ export default function Register() {
                         onPress={() => selectLanguage(item.code)}
                         activeOpacity={0.85}
                       >
-                        <Text style={[styles.optionText, active && styles.optionTextActive]}>{item.label}</Text>
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && styles.optionTextActive,
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
                         {/* {active ? <Feather name="check" size={18} color={palette.accent} /> : null} */}
                       </TouchableOpacity>
                     );
@@ -230,8 +414,6 @@ export default function Register() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-
     </>
   );
 }
@@ -257,8 +439,8 @@ const createStyles = (palette: any, isRTL: boolean, insets: any) =>
       color: palette.text,
       fontSize: 16,
       fontWeight: "700",
-      width: '100%',
-      textAlign: "center"
+      width: "100%",
+      textAlign: "center",
     },
     container: {
       flexGrow: 1,
@@ -280,29 +462,31 @@ const createStyles = (palette: any, isRTL: boolean, insets: any) =>
       backgroundColor: palette.surface,
     },
     watermark: {
-      position: 'absolute',
+      position: "absolute",
       top: 0,
       right: -20,
-      width: '100%',
-      height: '100%',
-      objectFit: 'contain',
+      width: "100%",
+      height: "100%",
+      objectFit: "contain",
       // borderWidth: 3,
       opacity: 0.4,
     },
     logo: {
       width: 100,
       height: 100,
-      objectFit: 'contain'
+      objectFit: "contain",
     },
     row: { flexDirection: "row", justifyContent: "flex-start", gap: 5 },
     hero: { gap: 6, marginBottom: 18 },
     kicker: { color: palette.accent, textAlign: "left" },
     title: {
-      color: palette.text, fontSize: 22,
+      color: palette.text,
+      fontSize: 22,
     },
     card: { gap: 12 },
     cardTitle: {
-      color: palette.text, fontSize: 22,
+      color: palette.text,
+      fontSize: 22,
     },
     input: {
       backgroundColor: palette.surface,
@@ -311,23 +495,23 @@ const createStyles = (palette: any, isRTL: boolean, insets: any) =>
       padding: 12,
       borderWidth: 1,
       borderColor: palette.border,
-      textAlign: isRTL ? 'right' : 'left'
+      textAlign: isRTL ? "right" : "left",
     },
-    toggle: { position: 'absolute', alignSelf: "flex-end", top: 12, right: 10 },
+    toggle: { position: "absolute", alignSelf: "flex-end", top: 12, right: 10 },
     link: { color: palette.accent },
     error: { color: "#f87171" },
     sheetContainer: {
       paddingHorizontal: 18,
       paddingBottom: insets.bottom + 10,
       gap: 10,
-      alignItems: 'center'
+      alignItems: "center",
     },
     sheetTitle: {
       color: palette.text,
       fontSize: 18,
       marginBottom: 4,
       // borderWidth:1,
-      textAlign: 'center'
+      textAlign: "center",
     },
     option: {
       borderWidth: 1,
@@ -340,7 +524,7 @@ const createStyles = (palette: any, isRTL: boolean, insets: any) =>
       alignItems: "center",
       justifyContent: "center",
       flex: 1,
-      gap: 10
+      gap: 10,
     },
     optionActive: {
       borderColor: palette.accent,
