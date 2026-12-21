@@ -4708,3 +4708,9 @@ input[type="range"]::-moz-range-thumb {
 .order-item-name { min-width: 0; overflow-wrap: anywhere; }
 .order-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .order-item-actions button { white-space: normal; }
+
+.order-refund-dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid var(--gray-300); border-radius: 20px; padding: 24px; background: var(--bg-card); color: var(--text-primary); }
+.order-refund-dialog::backdrop { background: rgba(0,0,0,.6); }
+.order-refund-dialog .modal-header { gap: 16px; align-items: flex-start; }
+.order-refund-dialog .modal-header h3 { margin: 0; overflow-wrap: anywhere; }
+.order-refund-dialog .order-refund-editor { margin-top: 0; }
