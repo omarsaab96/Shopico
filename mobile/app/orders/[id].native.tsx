@@ -201,7 +201,7 @@ export default function OrderDetail() {
   const driverLocation = order?.driverLocation;
   const driverOrigin = toCoordinate(driverLocation?.lat, driverLocation?.lng);
   const branchOrigin = toCoordinate(orderBranch?.lat, orderBranch?.lng);
-  const destination = toCoordinate(order?.lat, order?.lng);
+  const destination = order?.fulfillmentType === "PICKUP" ? null : toCoordinate(order?.lat, order?.lng);
 
   const effectiveOrigin =
     order?.status === "SHIPPING" && driverOrigin ? driverOrigin : branchOrigin;
@@ -413,7 +413,7 @@ export default function OrderDetail() {
               style={{ width: 120, height: 120 }}
               source={require("../../assets/orderDelivered.json")}
             />
-            <Text>{isRTL ? "\u062a\u0645 \u062a\u0648\u0635\u064a\u0644 \u0637\u0644\u0628\u0643" : "Your order has been delivered..."}</Text>
+            <Text>{order.fulfillmentType === "PICKUP" ? t("pickupCollected") : isRTL ? "\u062a\u0645 \u062a\u0648\u0635\u064a\u0644 \u0637\u0644\u0628\u0643" : "Your order has been delivered..."}</Text>
           </View>}
 
           <TouchableOpacity
@@ -510,7 +510,7 @@ export default function OrderDetail() {
                 orderStatus === "DELIVERED" && { color: '#16a34a' },
                 orderStatus === "CANCELLED" && { color: '#ef4444' },
                 ]}>
-                  {orderStatus ? t(orderStatus) : "-"}
+                  {order.fulfillmentType === "PICKUP" && orderStatus === "DELIVERED" ? t("pickupCollected") : orderStatus ? t(orderStatus) : "-"}
                 </Text>
               </View>
             </View>
@@ -521,7 +521,7 @@ export default function OrderDetail() {
                   <Ionicons name="storefront-outline" size={24} color={palette.muted} />
 
                   <View style={{ gap: 5 }}>
-                    <Text style={styles.addressLabel}>{branchName}</Text>
+                    <Text style={styles.addressLabel}>{order.fulfillmentType === "PICKUP" ? `${t("pickupInStore")} · ${branchName}` : branchName}</Text>
                   </View>
                 </View>
               </View>
@@ -532,7 +532,7 @@ export default function OrderDetail() {
 
                   <View style={{ gap: 2 }}>
                     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                      {addressLabel ?
+                      {order.fulfillmentType === "PICKUP" ? <Text style={styles.addressLabel}>{t("pickupLocation")}</Text> : addressLabel ?
                         <Text style={styles.addressLabel}>{addressLabel}</Text>
                         :
                         <Text style={styles.addressLabel}>-</Text>
@@ -546,7 +546,7 @@ export default function OrderDetail() {
                 </View>
               </View>
 
-              <View>
+              {order.fulfillmentType !== "PICKUP" && <View>
                 <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center' }}>
                   <MaterialIcons name="delivery-dining" size={24} color={palette.muted} />
 
@@ -595,7 +595,7 @@ export default function OrderDetail() {
                     </View>
                   </View>
                 </View>
-              </View>
+              </View>}
             </View>
 
             <View style={styles.detailsSection}>
@@ -665,7 +665,7 @@ export default function OrderDetail() {
               <View style={[styles.row, { marginBottom: 0, }]}>
                 <Text style={styles.label}>{t('paymentMethod')}</Text>
                 {order.paymentMethod == 'CASH_ON_DELIVERY' && <View style={styles.valueWithIcon}>
-                  <Text style={styles.value}>{t('cash')}</Text>
+                  <Text style={styles.value}>{t(order.fulfillmentType === "PICKUP" ? "cashOnPickup" : "cash")}</Text>
                   <Image source={require('../../assets/bill.png')} style={styles.methodIcon} />
                 </View>}
                 {order.paymentMethod == 'WALLET' && <View style={styles.valueWithIcon}>

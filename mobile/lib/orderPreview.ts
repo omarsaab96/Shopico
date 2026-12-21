@@ -2,6 +2,7 @@ import type { Currency } from "./currency";
 
 export type OrderCoordinate = { latitude: number; longitude: number };
 export type OrderPreview = {
+  fulfillmentType?: "DELIVERY" | "PICKUP";
   _id: string; status: string; createdAt?: string; updatedAt?: string;
   driverStartedAt?: string | null;
   total?: number; currency?: Currency | string | null;
@@ -21,7 +22,7 @@ export function orderPreviewCoordinates(order: OrderPreview) {
   const address = typeof order.addressRef === "object" ? order.addressRef : null;
   return {
     destination: coordinate(order.lat, order.lng) ?? coordinate(address?.lat, address?.lng),
-    driver: order.status === "SHIPPING" ? coordinate(order.driverLocation?.lat, order.driverLocation?.lng) : null,
+    driver: order.fulfillmentType !== "PICKUP" && order.status === "SHIPPING" ? coordinate(order.driverLocation?.lat, order.driverLocation?.lng) : null,
   };
 }
 

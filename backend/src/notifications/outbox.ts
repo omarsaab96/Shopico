@@ -33,6 +33,7 @@ function snapshot(doc: any) {
     branchId: doc.branchId ? String(doc.branchId._id || doc.branchId) : undefined,
     branchIds: (doc.branchIds || []).map(String), role: doc.role,
     cancellationUntil: doc.cancellationUntil,
+    fulfillmentType: doc.fulfillmentType,
     status: doc.status, paymentStatus: doc.paymentStatus,
     driverId: doc.driverId ? String(doc.driverId._id || doc.driverId) : undefined,
     points: doc.points, membershipLevel: doc.membershipLevel,

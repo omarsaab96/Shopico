@@ -61,3 +61,32 @@ test('already approved Sham Cash and other payment methods need no payment popup
     assert.equal(state.confirmations.length, 0);
   }
 });
+
+
+test('pickup preparation does not require a driver', async () => {
+  const { run, state } = setup();
+  const pickup = { ...order, fulfillmentType: 'PICKUP', paymentMethod: 'CASH_ON_DELIVERY', driverId: null };
+  state.orders = [pickup];
+  assert.equal(await run(pickup, 'PROCESSING'), true);
+  assert.equal(state.driverRequired, null);
+  assert.equal(state.confirmations.length, 0);
+});
+test('cash pickup completion requires confirmation and submits confirmed payment together', async () => {
+  for (const accepted of [false, true]) {
+    const { run, state } = setup(accepted);
+    const pickup = { ...order, fulfillmentType: 'PICKUP', status: 'PROCESSING', paymentMethod: 'CASH_ON_DELIVERY', driverId: null };
+    state.orders = [pickup];
+    assert.equal(await run(pickup, 'DELIVERED'), accepted);
+    assert.equal(state.confirmations.length, 1);
+    assert.equal(state.calls.length, accepted ? 1 : 0);
+    if (accepted) assert.equal(state.calls[0][2], 'CONFIRMED');
+  }
+});
+test('pickup cannot be moved into the shipping basket', async () => {
+  const { run, state } = setup();
+  const pickup = { ...order, fulfillmentType: 'PICKUP', paymentMethod: 'CASH_ON_DELIVERY', driverId: null };
+  state.orders = [pickup];
+  assert.equal(await run(pickup, 'SHIPPING'), false);
+  assert.equal(state.calls.length, 0);
+  assert.equal(state.driverRequired, null);
+});

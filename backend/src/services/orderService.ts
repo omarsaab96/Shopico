@@ -443,6 +443,7 @@ export const createOrder = async (
   userId: Types.ObjectId,
   branchId: string,
   payload: {
+    fulfillmentType?: "DELIVERY" | "PICKUP";
     address?: string;
     lat?: number;
     lng?: number;
@@ -480,12 +481,13 @@ const createOrderWithLock = async (
   branchId: string,
   payload: Parameters<typeof createOrder>[2]
 ) => {
+  const isPickup = payload.fulfillmentType === "PICKUP";
   let address = payload.address;
   let lat = payload.lat;
   let lng = payload.lng;
   let addressRef: Types.ObjectId | undefined;
 
-  if (payload.addressId) {
+  if (!isPickup && payload.addressId) {
     const saved = await Address.findOne({ _id: payload.addressId, user: userId });
     if (!saved) throw { status: 404, message: "Address not found" };
     address = saved.address;
@@ -494,23 +496,27 @@ const createOrderWithLock = async (
     addressRef = saved._id;
   }
 
-  if (!address || lat === undefined || lng === undefined) {
+  if (!isPickup && (!address || lat === undefined || lng === undefined)) {
     throw { status: 400, message: "Address and location are required" };
   }
 
   const items = await buildOrderItems(payload.items, userId, branchId);
   const settings = await getSettingsSnapshot(branchId);
-  const branch = await Branch.findById(branchId).select("lat lng openingHours timeZone");
+  const branch = await Branch.findById(branchId).select("name address lat lng openingHours timeZone");
   if (!branch) throw { status: 404, message: "Branch not found" };
+  if (isPickup) {
+    address = `${branch.name} — ${branch.address}`;
+    lat = branch.lat; lng = branch.lng;
+  }
   const subtotal = roundAmount(items.reduce((sum, item) => sum + roundAmount(item.price * item.quantity), 0));
   if (subtotal < roundAmount(settings.minimumOrderAmount ?? 0)) {
     throw { status: 400, message: "Order subtotal is below the minimum order amount" };
   }
-  const distanceKm = await getRouteDistanceKm(
+  const distanceKm = isPickup ? 0 : await getRouteDistanceKm(
     { lat: branch.lat, lng: branch.lng },
-    { lat, lng }
+    { lat: lat!, lng: lng! }
   );
-  const deliveryFee = calculateDeliveryFee(distanceKm, settings.deliveryFreeKm, settings.deliveryRatePerKm, settings);
+  const deliveryFee = isPickup ? 0 : calculateDeliveryFee(distanceKm, settings.deliveryFreeKm, settings.deliveryRatePerKm, settings);
   if (payload.expectedDeliveryFee !== undefined && roundAmount(payload.expectedDeliveryFee) !== deliveryFee) {
     throw { status: 409, code: "DELIVERY_PRICE_CHANGED", message: "Delivery pricing changed. Review the updated total before placing your order." };
   }
@@ -528,6 +534,7 @@ const createOrderWithLock = async (
     : primaryCurrency;
   if (!orderCurrency) throw { status: 404, message: "Currency not found" };
   const couponResult = await applyCoupons(userId, branchId, subtotal, deliveryFee, items, normalizedCodes, orderCurrency._id.toString());
+  if (isPickup && couponResult.coupons.some(coupon => coupon.freeDelivery)) throw { status: 400, message: "Delivery coupons cannot be used for store pickup" };
   const rewardResult = await tryConsumeRewardToken(userId, settings.rewardValue, payload.useReward ?? false);
   const discount = roundAmount(rewardResult.discount + couponResult.discount);
   const total = roundAmount(Math.max(0, subtotal + deliveryFee - discount));
@@ -548,6 +555,7 @@ const createOrderWithLock = async (
 
     return await Order.create({
       user: userId,
+      fulfillmentType: isPickup ? "PICKUP" : "DELIVERY",
       createdBy: userId,
       openingStatus: getOpeningStatus(branch),
       branchId,
@@ -570,7 +578,7 @@ const createOrderWithLock = async (
       acceptReplacements: payload.acceptReplacements,
       subtotal,
       deliveryFee,
-      deliveryPricing: getRangeDeliveryPricing(distanceKm, settings.deliveryRanges),
+      deliveryPricing: isPickup ? null : getRangeDeliveryPricing(distanceKm, settings.deliveryRanges),
       deliveryDistanceKm: distanceKm,
       discount,
       couponCode: couponResult.coupons[0]?.code,
@@ -609,8 +617,13 @@ const createOrderWithLock = async (
 export const estimateOrderDelivery = async (
   userId: Types.ObjectId,
   branchId: string,
-  payload: { addressId?: string; lat?: number; lng?: number }
+  payload: { fulfillmentType?: "DELIVERY" | "PICKUP"; addressId?: string; lat?: number; lng?: number }
 ) => {
+  if (payload.fulfillmentType === "PICKUP") {
+    const branch = await Branch.findById(branchId).select("openingHours timeZone");
+    if (!branch) throw { status: 404, message: "Branch not found" };
+    return { distanceKm: 0, deliveryFee: 0, deliveryPricing: null, openingStatus: getOpeningStatus(branch) };
+  }
   let lat = payload.lat;
   let lng = payload.lng;
 
@@ -662,6 +675,13 @@ export const updateOrderStatus = async (
   const order = await Order.findOne(filter);
   if (!order) throw { status: 404, message: "Order not found" };
   assertStaffOrderAvailable(order);
+  const isPickup = order.fulfillmentType === "PICKUP";
+  if (isPickup && (driverId || expectedDriverId || status === "SHIPPING")) {
+    throw { status: 400, message: "Pickup orders do not use delivery drivers or shipping status" };
+  }
+  if (isPickup && status === "DELIVERED" && order.paymentMethod === "CASH_ON_DELIVERY" && (paymentStatus ?? order.paymentStatus) !== "CONFIRMED") {
+    throw { status: 400, message: "Confirm cash received before completing pickup" };
+  }
   if (expectedDriverId) {
     if (String(order.driverId || "") !== expectedDriverId) throw { status: 403, message: "This order is no longer assigned to you" };
     if (order.status === "CANCELLED") throw { status: 400, message: "This order has been cancelled" };
@@ -694,10 +714,10 @@ export const updateOrderStatus = async (
       order.driverStartedBy = null;
     }
   }
-  if (["PROCESSING", "SHIPPING"].includes(status) && !order.driverId) {
+  if (!isPickup && ["PROCESSING", "SHIPPING"].includes(status) && !order.driverId) {
     throw { status: 400, message: status === "PROCESSING" ? "A driver must be assigned before processing" : "A driver must be assigned before shipping" };
   }
-  if (["PROCESSING", "SHIPPING"].includes(status) && !driverId && !await User.exists({ _id: order.driverId, deletedAt: null, role: "driver", branchIds: order.branchId })) {
+  if (!isPickup && ["PROCESSING", "SHIPPING"].includes(status) && !driverId && !await User.exists({ _id: order.driverId, deletedAt: null, role: "driver", branchIds: order.branchId })) {
     throw { status: 400, message: "Choose a driver from this branch" };
   }
   // Staff release an order to the driver; only the driver's start ships it.
@@ -741,6 +761,7 @@ export const assignDriverToOrder = async (orderId: string, driverId: string, bra
   const order = await Order.findOne(filter);
   if (!order) throw { status: 404, message: "Order not found" };
   assertStaffOrderAvailable(order);
+  if (order.fulfillmentType === "PICKUP") throw { status: 400, message: "Pickup orders do not use delivery drivers" };
   assertDriverCanChange(order, driverId);
   const previousDriverId = order.driverId;
 
@@ -772,6 +793,7 @@ export const updateOrderDetails = async (
   const order = await Order.findOne(filter);
   if (!order) throw { status: 404, message: "Order not found" };
   assertStaffOrderAvailable(order);
+  if (order.fulfillmentType === "PICKUP" && payload.driverId) throw { status: 400, message: "Pickup orders do not use delivery drivers" };
   if (payload.driverId !== undefined) assertDriverCanChange(order, payload.driverId);
   order.$locals.notifyStaff = false;
 
@@ -782,7 +804,7 @@ export const updateOrderDetails = async (
   if (payload.driverId !== undefined) {
     const previousDriverId = order.driverId;
     if (!payload.driverId) {
-      if (["PROCESSING", "SHIPPING"].includes(order.status)) throw { status: 400, message: "Processing and shipping orders must keep an assigned driver" };
+      if (order.fulfillmentType !== "PICKUP" && ["PROCESSING", "SHIPPING"].includes(order.status)) throw { status: 400, message: "Processing and shipping orders must keep an assigned driver" };
       order.driverId = null as any;
       order.driverLocation = null;
       order.driverStartedAt = null;
@@ -824,6 +846,7 @@ export const updateOrderDriverLocation = async (
 ) => {
   const order = await Order.findById(orderId);
   if (!order) throw { status: 404, message: "Order not found" };
+  if (order.fulfillmentType === "PICKUP") throw { status: 400, message: "Pickup orders do not use driver tracking" };
   assertStaffOrderAvailable(order);
 
   if (!allowOverride) {
@@ -843,7 +866,7 @@ export const updateOrderDriverLocation = async (
 };
 
 export const getOrdersForDriver = async (driverId: Types.ObjectId) => {
-  const orders = await Order.find({ driverId })
+  const orders = await Order.find({ driverId, fulfillmentType: { $ne: "PICKUP" } })
     .sort({ createdAt: -1 })
     .populate("currency")
     .populate("refunds.currency")

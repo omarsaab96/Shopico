@@ -284,7 +284,7 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
 
   const saveStatus = async (nextStatus: string, selectedDriverId?: string): Promise<boolean> => {
     if (!order || !canUpdateOrders) return false;
-    if ((nextStatus === "PROCESSING" || nextStatus === "SHIPPING") && !driverId && !selectedDriverId) {
+    if (order.fulfillmentType !== "PICKUP" && (nextStatus === "PROCESSING" || nextStatus === "SHIPPING") && !driverId && !selectedDriverId) {
       setStatusDraft(order.status);
       setActivePicker(null);
       setDriverRequiredStatus(nextStatus);
@@ -295,6 +295,11 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
     setDetailsSuccess("");
     try {
       let paymentStatus = order.paymentStatus;
+      if (order.fulfillmentType === "PICKUP" && nextStatus === "DELIVERED" && order.paymentMethod === "CASH_ON_DELIVERY" && paymentStatus !== "CONFIRMED") {
+        const received = await confirmAction({ title: t("pickupConfirmCash"), message: t("pickupConfirmCashMessage").replace("{amount}", formatOrderMoney(order.total, order.currency)), confirmLabel: t("pickupCashReceived"), cancelLabel: t("cancel") });
+        if (!received) { setStatusDraft(order.status); return false; }
+        paymentStatus = "CONFIRMED";
+      }
       if (order.paymentMethod === "SHAM_CASH" && nextStatus !== "PENDING" && paymentStatus !== "CONFIRMED") {
         const confirmed = await confirmAction({
           title: t("orders.confirmShamCashTitle"),
@@ -431,10 +436,10 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
                 onClick={() => setActivePicker("status")}
                 disabled={statusSaving}
               >
-                {statusSaving ? <div className="spinner small"></div> : <StatusPill value={statusDraft || order.status} size="big" />}
+                {statusSaving ? <div className="spinner small"></div> : <StatusPill fulfillmentType={order.fulfillmentType} value={statusDraft || order.status} size="big" />}
               </button>
             ) : (
-              <StatusPill value={order.status} size="big" />
+              <StatusPill fulfillmentType={order.fulfillmentType} value={order.status} size="big" />
             )}
           </div>
         </div>
@@ -507,20 +512,20 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
                     {userDetailsLoading === driverId ? <div className="spinner small"></div> : driver?.name || driver?.email || driverId}
                   </button>
                 ) : (
-                  driver?.name || driver?.email || driverId || "-"
+                  order.fulfillmentType === "PICKUP" ? t("pickupNoDriver") : driver?.name || driver?.email || driverId || "-"
                 )}
               </div>
             </div>
             <div className="detailsRow">
               <div className="detailsLabel">{t("method")}</div>
-              <div className="detailsValue">{order.paymentMethod}</div>
+              <div className="detailsValue">{order.fulfillmentType === "PICKUP" && order.paymentMethod === "CASH_ON_DELIVERY" ? t("cashOnPickup") : order.paymentMethod}</div>
             </div>
             <div className="detailsRow">
-              <div className="detailsLabel">{t("label")}</div>
-              <div className="detailsValue">{getOrderAddressLabel(order) || "-"}</div>
+              <div className="detailsLabel">{t("fulfillmentMethod")}</div>
+              <div className="detailsValue">{order.fulfillmentType === "PICKUP" ? t("pickupInStore") : getOrderAddressLabel(order) || t("homeDelivery")}</div>
             </div>
             <div className="detailsRow">
-              <div className="detailsLabel">{t("deliveryAddress")}</div>
+              <div className="detailsLabel">{t(order.fulfillmentType === "PICKUP" ? "pickupLocation" : "deliveryAddress")}</div>
               <div className="detailsValue">{order.address}</div>
             </div>            
             <div className="detailsRow">
@@ -594,7 +599,7 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
             {!!order.replacements?.length && <>
               <div className="detailsRow"><div className="detailsLabel">{t("orders.replacementBalanceDue")}</div><div className="detailsValue"><strong>{formatOrderMoney(order.replacementBalanceDue || 0)}</strong></div></div>
               <div className="detailsRow"><div className="detailsLabel">{t("orders.replacementWalletCredit")}</div><div className="detailsValue">{formatOrderMoney(order.replacementWalletCredit || 0)}</div></div>
-              <div className="detailsRow"><div className="detailsLabel">{t("orders.cashDueOnDelivery")}</div><div className="detailsValue"><strong>{formatOrderMoney(order.status === "CANCELLED" ? 0 : order.paymentStatus === "CONFIRMED" ? order.replacementBalanceDue || 0 : order.total)}</strong></div></div>
+              <div className="detailsRow"><div className="detailsLabel">{t(order.fulfillmentType === "PICKUP" ? "cashOnPickup" : "orders.cashDueOnDelivery")}</div><div className="detailsValue"><strong>{formatOrderMoney(order.status === "CANCELLED" ? 0 : order.paymentStatus === "CONFIRMED" ? order.replacementBalanceDue || 0 : order.total)}</strong></div></div>
             </>}
             {!!order.refundTotal && <div className="detailsRow">
               <div className="detailsLabel">{t("orders.refundTotal")}</div>
@@ -613,11 +618,11 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
             {order.statusHistory.map((entry, index) => (
               <div key={`${entry.status}-${entry.at}-${index}`} className="list-row">
                 <div>
-                  <strong>{tStatus(entry.status)}</strong>
+                  <strong>{order.fulfillmentType === "PICKUP" && entry.status === "DELIVERED" ? t("pickupCollected") : tStatus(entry.status)}</strong>
                   <div className="muted">{formatDateTime(entry.at)}</div>
                   <div className="muted">{typeof entry.actor === "string" ? entry.actor : entry.actor?.name || entry.actor?.email || t("unknownUser")}</div>
                 </div>
-                <StatusPill value={entry.status} />
+                <StatusPill fulfillmentType={order.fulfillmentType} value={entry.status} />
               </div>
             ))}
           </div>
@@ -710,7 +715,7 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
               <div className="form">
                 <div className={activePicker === 'status' ? 'list-row' : 'list'} style={activePicker === 'status' ? { "gap": "10px" } : {}}>
                   {activePicker === "status" ? (
-                    statuses.map((status) => (
+                    statuses.filter(status => order.fulfillmentType !== "PICKUP" || status !== "SHIPPING").map((status) => (
                       <button
                         key={status}
                         className="driver-picker-option"
@@ -728,7 +733,7 @@ const OrderDetailsPage = ({ orderId, embedded = false, onDeleted }: { orderId?: 
                         disabled={statusSaving}
                       >
                         {/* <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}> */}
-                        <StatusPill value={status} />
+                        <StatusPill fulfillmentType={order.fulfillmentType} value={status} />
                         {/* </div> */}
                       </button>
                     ))

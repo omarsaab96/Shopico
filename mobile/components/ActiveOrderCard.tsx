@@ -44,7 +44,7 @@ export default function ActiveOrderCard({ order, statusLabel, onPress, embedded 
             <View style={styles.detailsHead}>
               <Text weight="bold" style={[styles.orderNumber, { color: palette.text }]}>{"\u2066"}#{order._id.slice(-6)}{"\u2069"}</Text>
               {!embedded&&<View style={[styles.textSeperator, { backgroundColor: palette.text }]}></View>}
-              {!embedded&&<Text weight="semibold" style={[styles.status, { color: palette.muted }]}>{statusLabel}</Text>}
+              {!embedded&&<Text weight="semibold" style={[styles.status, { color: palette.muted }]}>{order.fulfillmentType === "PICKUP" ? `${t("pickupInStore")} · ${statusLabel}` : statusLabel}</Text>}
             </View>
             <Text style={[styles.meta, { color: palette.muted, textAlign: isRTL ? "right" : "left" }]}>
               {t("orderLastUpdated")} {"\u2068"}{updated}{"\u2069"}

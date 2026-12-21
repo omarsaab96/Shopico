@@ -360,11 +360,11 @@ export default function Orders() {
                           // item.status && item.status === "DELIVERED" && { color: '#16a34a' },
                           // item.status && item.status === "CANCELLED" && { color: '#ef4444' },
                         ]}>
-                          {t(item.status) ?? item.status}
+                          {item.fulfillmentType === "PICKUP" && item.status === "DELIVERED" ? t("pickupCollected") : t(item.status)}
                         </Text>
                       </View>
                       <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-                        <Text style={styles.meta}>{formatOrderDate(item.createdAt)}</Text>
+                        <Text style={styles.meta}>{item.fulfillmentType === "PICKUP" ? `${t("pickupInStore")} · ` : ""}{formatOrderDate(item.createdAt)}</Text>
 
                       </View>
                     </View>

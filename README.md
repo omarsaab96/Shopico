@@ -188,7 +188,7 @@ production; a 429 response includes `Retry-After` and a JSON error message.
 
 ## Restock requests
 
-Staff with `products:view` and `restocks:create` can scan a product and use the package button to request restocking. Enter a positive quantity and choose pieces/boxes, grams/kilograms/boxes, or millilitres/litres/boxes according to the product's selling unit. Pieces and boxes require whole quantities; measured units allow decimals. Optional notes can specify box contents or purchasing instructions.
+Staff with `products:view` and `restocks:create` can scan a product and use **Request restock** to request restocking. Enter a positive quantity and select a unit pill: pieces, boxes, grams, kilograms, millilitres or litres. Every restock unit is available for every product, with the selling unit selected initially. Requests preserve the selected unit independently of catalog pricing and do not convert quantities automatically. Pieces and boxes require whole quantities; measured units allow decimals. Optional notes can specify box contents or purchasing instructions.
 
 The admin **Restock requests** page requires `restocks:view`. Users also granted `restocks:manage` can mark pending requests acquired or cancelled. Requests are scoped to assigned branches and record the product name, quantity, selected unit, requester, timestamps and resolving user. Resolution does not change inventory or product availability. Box sizes are not automatically converted.
 
@@ -204,3 +204,15 @@ All signed-in users can open **Profile → Invite a friend** for their personal 
 `GET /api/auth/me/referral` assigns a code once to older accounts and returns the existing code on subsequent visits. New accounts receive their own code automatically. Registration stores the inviter in `User.referredBy`; profile edits cannot change that relationship or the user's code. A unique sparse MongoDB index enforces code uniqueness. No rewards or wallet credits are awarded by this feature.
 
 Deploy the backend and mobile changes together and install the updated mobile dependencies. QR generation runs locally with the existing SVG support; scanning uses the existing camera module. Manual entry remains available when camera access is denied. Camera behavior and deep links should be smoke-tested on an installed app.
+
+
+## Store pickup
+
+Checkout offers **Delivery** or **Pick up in store**, using the currently selected branch. Pickup displays the store address, requires no customer address, and has no delivery fee or route calculation. The backend stores `fulfillmentType: PICKUP`, snapshots the store address/location, and enforces zero delivery charges. Existing orders and requests without this field continue to use delivery. Minimum order amounts, product coupons, payment methods and cancellation rules still apply; delivery-only coupons cannot be used for pickup.
+
+Admin orders identify pickup explicitly and allow preparation without a driver. Marking a pickup order **Collected** uses the existing `DELIVERED` completion state, preserving points and payment processing. Cash pickup completion asks staff to confirm receipt and saves payment confirmation together with completion. Pickup orders cannot be assigned drivers, enter shipping, or use driver tracking. Deploy backend, admin and mobile changes together.
+
+
+## Development barcode simulation
+
+In an Expo development build, staff with `products:view` can open **Scan** and tap **Simulate scan (development)** to run barcode `8697480069140` through the normal branch-scoped product lookup and results flow. Camera access is not required for the simulation. The control and simulation handler are guarded by `__DEV__` and are unavailable to customers and production builds. Product results still come from the backend; the barcode must belong to a product in the staff member's selected/assigned branch.

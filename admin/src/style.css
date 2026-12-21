@@ -4722,3 +4722,24 @@ input[type="range"]::-moz-range-thumb {
 .order-refund-dialog .form input { box-sizing: border-box; width: 100%; max-width: 100%; }
 .order-refund-dialog .modal-actions { flex-shrink: 0; }
 .order-refund-dialog .modal-actions button { max-width: 100%; white-space: normal; }
+
+.restocks-page { color: var(--text-primary); }
+.restocks-toolbar { gap: 12px; flex-wrap: wrap; padding: 0; }
+.restocks-table-wrap { overflow-x: auto; }
+.restocks-table { width: 100%; }
+.restock-product { display: flex; align-items: center; gap: 12px; min-width: 200px; max-width: 340px; }
+.restock-product>div { min-width: 0; overflow-wrap: anywhere; }
+.restock-product-image, .restock-product-placeholder { flex: 0 0 48px; width: 48px; height: 48px; object-fit: contain; border: 1px solid var(--gray-300); background: var(--bg-card); border-radius: 10px; }
+.restock-product-placeholder { display: grid; place-items: center; color: var(--gray-600); background: var(--gray-100); }
+.restock-meta { display: block; margin-top: 5px; font-size: 12px; }
+.restock-quantity { white-space: nowrap; }
+.restock-note { min-width: 140px; max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.restock-status { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.restock-status-pending { color: var(--amber-500); background: #f59e0b18; }
+.restock-status-acquired { color: var(--green-600); background: #16a34a18; }
+.restock-status-cancelled { color: var(--red-500); background: #ef444418; }
+.restock-resolution time { display: block; margin-top: 4px; }
+.restock-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.restock-actions button { white-space: nowrap; }
+.restocks-empty { padding: 48px 20px; text-align: center; }
+.restocks-empty .muted { max-width: 480px; margin: 8px auto 0; line-height: 1.6; }

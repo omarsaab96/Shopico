@@ -14,14 +14,12 @@ export const restockSchema = z.object({
   unit: z.enum(["piece", "box", "g", "kg", "ml", "l"]),
   note: z.string().trim().max(500).default(""),
 }).refine(input => !["piece", "box"].includes(input.unit) || Number.isInteger(input.quantity), "Pieces and boxes require whole quantities");
-export const restockUnits = (unit: string) => unit === "g" ? ["g", "kg", "box"] : unit === "ml" ? ["ml", "l", "box"] : ["piece", "box"];
 const router = Router();
 router.use(authenticate, authorize("admin", "manager", "staff"), requireBranchContext);
 router.post("/", requirePermissions("restocks:create"), catchAsync(async (req, res) => {
   const input = restockSchema.parse(req.body);
   const product = await Product.findOne({ _id: input.productId, branchId: req.branchId });
   if (!product) return sendError(res, "Product not found in this branch", 404);
-  if (!restockUnits(product.unit).includes(input.unit)) return sendError(res, "Unit is incompatible with this product");
   const request = await RestockRequest.create({ ...input, product: product._id, productName: product.name,
     barcode: product.originalBarcode || product.barcode, branchId: req.branchId, requestedBy: req.user!._id });
   sendSuccess(res, request, "Restock requested", 201);

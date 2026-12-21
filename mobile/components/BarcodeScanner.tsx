@@ -35,6 +35,7 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const canView = customer ? !user || user.role === "customer" : user?.role === "staff" && user?.permissions?.includes("products:view");
+  const canSimulateScan = __DEV__ && !customer && user?.role === "staff" && canView;
   const copy = (en: string, ar: string) => isRTL ? ar : en;
 
   useEffect(() => {
@@ -59,7 +60,8 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
     return () => { controller.abort(); scanned.current = true; scanEpoch.current += 1; };
   }, [canView, refreshUser, customer, requestedBranch, user?._id]));
 
-  const processBarcode = async (data: string) => {
+  const processBarcode = async (data: string, simulated = false) => {
+    if (simulated && !canSimulateScan) return;
     const value = data.trim();
     if (scanned.current || !focused || !active || !branch || !canView || !value) return;
     scanned.current = true;
@@ -67,7 +69,7 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
     setCapturing(true);
     let uri: string | null = null;
     try {
-      const picture = await camera.current?.takePictureAsync({ quality: 0.5, shutterSound: false });
+      const picture = simulated ? undefined : await camera.current?.takePictureAsync({ quality: 0.5, shutterSound: false });
       uri = picture?.uri || null;
     } catch { /* A failed snapshot should not discard a successfully decoded barcode. */ }
     if (epoch !== scanEpoch.current) return;
@@ -100,6 +102,18 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
         {copy("Point the camera at a barcode to find products.", "\u0648\u062c\u0651\u0647 \u0627\u0644\u0643\u0627\u0645\u064a\u0631\u0627 \u0646\u062d\u0648 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062f \u0644\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a.")}
       </Text>
     </View>
+    {canSimulateScan && !barcode && <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={copy("Simulate barcode scan 8697480069140 (development only)", "محاكاة مسح الباركود 8697480069140 (للتطوير فقط)")}
+      disabled={loading || !branch || !focused || !active || capturing}
+      onPress={() => { void processBarcode("633152001382", true); }}
+      style={[styles.simulate, { backgroundColor: palette.surface, borderColor: palette.border, opacity: loading || !branch || !focused || !active || capturing ? 0.5 : 1 }]}>
+      <Feather name="code" size={18} color={palette.accent} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={{ color: palette.accent, fontWeight: "700" }}>{copy("Simulate scan (development)", "محاكاة المسح (للتطوير)")}</Text>
+        <Text style={{ color: palette.muted, fontSize: 12 }}>8697480069140</Text>
+      </View>
+    </TouchableOpacity>}
     {!canView ? <Text style={{ color: palette.muted }}>{copy("You need View products permission to scan products.", "تحتاج إلى صلاحية عرض المنتجات لمسح الباركود.")}</Text> : loading || (!permission && !barcode) ? <View style={styles.center}><ActivityIndicator color={palette.accent} /></View> : !branch ? <View style={styles.center}>
       <Text style={{ color: palette.muted, textAlign: "center" }}>{error ? copy("Could not load your branches. Return to Home and try again.", "تعذر تحميل الفروع. عد إلى الرئيسية وحاول مجدداً.") : copy("No branch assigned. Contact your administrator.", "لا يوجد فرع معين. تواصل مع المسؤول.")}</Text>
     </View> : !permission?.granted && !barcode ? <View style={styles.center}>
@@ -140,6 +154,7 @@ export default function BarcodeScanner({ customer = false }: { customer?: boolea
   </Screen>;
 }
 const styles = StyleSheet.create({
+  simulate: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, marginBottom: 12 },
   title: { fontSize: 24, fontWeight: "800", marginBottom: 0, lineHeight: 32 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 },
   preview: { flex: 1, minHeight: 220, backgroundColor: "#111", borderRadius: 24, overflow: "hidden", alignItems: "center", justifyContent: "center" },

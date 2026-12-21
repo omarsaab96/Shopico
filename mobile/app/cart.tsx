@@ -1,3 +1,4 @@
+import FulfillmentChoice, { type FulfillmentType } from "../components/FulfillmentChoice";
 import Feather from "@expo/vector-icons/Feather";
 import ReplacementPreference from "../components/ReplacementPreference";
 import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
@@ -151,6 +152,8 @@ function CartScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [showAddresses, setShowAddresses] = useState(false);
   const [addresses, setAddresses] = useState<any[]>([]);
+  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("DELIVERY");
+  const isPickup = fulfillmentType === "PICKUP";
   const [selectedAddress, setSelectedAddress] = useState<any | null>(null);
   const [settings, setSettings] = useState<any | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<any | null>(null);
@@ -623,16 +626,17 @@ function CartScreen() {
   }, [checkoutRequest, requestedCouponCode, isFocused, cartSyncLoading, items.length, user, hasUnavailableItems, checkoutBlocked]);
 
   useEffect(() => {
-    if (!checkoutOpen || !user || !selectedAddress || !selectedBranch) {
+    if (!checkoutOpen || !user || (!isPickup && !selectedAddress) || !selectedBranch) {
       setDeliveryEstimate(null);
       setDeliveryEstimateLoading(false);
       return;
     }
 
     let cancelled = false;
+    setDeliveryEstimate(null);
     setDeliveryEstimateLoading(true);
     api
-      .post("/orders/delivery-estimate", { addressId: selectedAddress._id })
+      .post("/orders/delivery-estimate", { fulfillmentType, ...(isPickup ? {} : { addressId: selectedAddress._id }) })
       .then((res) => {
         if (!cancelled) setDeliveryEstimate(res.data.data || null);
       })
@@ -646,7 +650,7 @@ function CartScreen() {
     return () => {
       cancelled = true;
     };
-  }, [checkoutOpen, user, selectedAddress?._id, selectedBranch?._id]);
+  }, [checkoutOpen, user, selectedAddress?._id, selectedBranch?._id, fulfillmentType]);
 
   useEffect(() => {
     if (!checkoutOpen || !deliveryEstimate || deliveryEstimateLoading || !pendingRewardCoupon.current) return;
@@ -666,7 +670,7 @@ function CartScreen() {
   }, [checkoutOpen, deliveryEstimate, deliveryEstimateLoading, selectedCurrency?._id]);
 
   const distanceKm = deliveryEstimate?.distanceKm ?? 0;
-  const deliveryFee = deliveryEstimate?.deliveryFee ?? 0;
+  const deliveryFee = isPickup ? 0 : deliveryEstimate?.deliveryFee ?? 0;
   const hasFreeDeliveryCoupon = selectedCoupons.some((c) => c.freeDelivery);
   const couponDiscountTotal = selectedCoupons.reduce((sum, coupon) =>
     roundAmount(sum + couponProductDiscount(coupon, Math.max(0, subtotal - sum))), 0);
@@ -676,7 +680,7 @@ function CartScreen() {
   const walletInsufficient = paymentMethod === "WALLET" && walletBalance < selectedCurrencyTotal;
   const formatSelectedWalletBalance = (amount: number) =>
     `${Number(amount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${getCurrencySymbol(selectedCurrency)}`;
-  const checkoutLoading = applyingCoupon || cartSyncLoading || addressesLoading || walletLoading || settingsLoading || branchLoading || deliveryEstimateLoading;
+  const checkoutLoading = applyingCoupon || cartSyncLoading || (!isPickup && addressesLoading) || walletLoading || settingsLoading || branchLoading || deliveryEstimateLoading;
   const allowMultipleCoupons = settings?.allowMultipleCoupons ?? false;
   function couponProductDiscount(coupon: { freeDelivery?: boolean; discountType?: string; discountValue?: number; discount?: number }, remaining = subtotal) {
     if (coupon.freeDelivery) return 0;
@@ -691,7 +695,7 @@ function CartScreen() {
   }
   const couponExceedsSubtotal = (coupon: any) => {
     if (coupon.disabled) return true;
-    if (coupon.freeDelivery) return false;
+    if (coupon.freeDelivery) return isPickup;
     const others = allowMultipleCoupons ? selectedCoupons
       .filter(item => item.code.toUpperCase() !== String(coupon.code).toUpperCase()) : [];
     const total = [...others, coupon].reduce((sum, item) =>
@@ -725,10 +729,10 @@ function CartScreen() {
         deliveryFee,
         currencyId: selectedCurrency?._id,
       })
-      .then((res) => setAvailableCoupons(res.data.data || []))
+      .then((res) => setAvailableCoupons((res.data.data || []).filter((coupon: any) => !isPickup || !coupon.freeDelivery)))
       .catch(() => setAvailableCoupons([]))
       .finally(() => setCouponsLoading(false));
-  }, [user, items, subtotal, deliveryFee, selectedCurrency?._id]);
+  }, [user, items, subtotal, deliveryFee, selectedCurrency?._id, fulfillmentType]);
 
   useEffect(() => {
     if (!checkoutOpen) return;
@@ -745,7 +749,7 @@ function CartScreen() {
   useEffect(() => {
     if (autoApplyDisabledRef.current || autoApplyDisabled || inputCouponCode.trim() || selectedCoupons.length > 0) return;
     if (!availableCoupons.length) return;
-    const sorted = availableCoupons.filter(coupon => !couponExceedsSubtotal(coupon)).sort((a, b) => (b.discount || 0) - (a.discount || 0));
+    const sorted = availableCoupons.filter(coupon => (!isPickup || !coupon.freeDelivery) && !couponExceedsSubtotal(coupon)).sort((a, b) => (b.discount || 0) - (a.discount || 0));
     const best = sorted[0];
     if (!best) return;
     setSelectedCoupons([{
@@ -843,6 +847,7 @@ function CartScreen() {
         items: availableCartItems.map(toCheckoutItem),
       });
       const freeDelivery = Boolean(res.data.data?.freeDelivery);
+      if (isPickup && freeDelivery) { setCouponError(t("pickupDeliveryCouponUnavailable")); return; }
       const discount = freeDelivery ? 0 : res.data.data?.discount || 0;
       const next = {
         code: normalized,
@@ -920,7 +925,7 @@ function CartScreen() {
 
   const placeOrder = async (shamCashPaid = false) => {
     if (submissionInFlight.current) return;
-    if (!user || !selectedAddress) return;
+    if (!user || (!isPickup && !selectedAddress) || !selectedBranch || !deliveryEstimate) return;
     if (checkoutBlocked) return;
     // if (!user.emailVerified) {
     //   checkoutSheetRef.current?.dismiss();
@@ -936,7 +941,8 @@ function CartScreen() {
     setCheckoutError(null);
     try {
       const payload = {
-        addressId: selectedAddress._id,
+        fulfillmentType,
+        ...(isPickup ? {} : { addressId: selectedAddress._id }),
         expectedDeliveryFee: deliveryFee,
         paymentMethod,
         currencyId: selectedCurrency?._id,
@@ -953,7 +959,7 @@ function CartScreen() {
       }
       const [settingsRes, estimateRes] = await Promise.all([
         api.get("/settings"),
-        api.post("/orders/delivery-estimate", { addressId: selectedAddress._id }),
+        api.post("/orders/delivery-estimate", { fulfillmentType, ...(isPickup ? {} : { addressId: selectedAddress._id }) }),
       ]);
       const latestSettings = settingsRes.data.data || null;
       const latestEstimate = estimateRes.data.data || null;
@@ -1089,9 +1095,9 @@ function CartScreen() {
           <View>
             <StoreClosedNotice status={deliveryEstimate?.openingStatus} />
             <TouchableOpacity
-              style={[styles.primaryBtn, (!selectedAddress || submitting || walletInsufficient || checkoutLoading || checkoutBlocked) && { opacity: 0.8 }]}
+              style={[styles.primaryBtn, ((!isPickup && !selectedAddress) || !selectedBranch || !deliveryEstimate || submitting || walletInsufficient || checkoutLoading || checkoutBlocked) && { opacity: 0.8 }]}
               onPress={() => void placeOrder()}
-              disabled={!selectedAddress || submitting || walletInsufficient || checkoutLoading || checkoutBlocked}
+              disabled={(!isPickup && !selectedAddress) || !selectedBranch || !deliveryEstimate || submitting || walletInsufficient || checkoutLoading || checkoutBlocked}
             >
               <View style={{ width: '100%', flexDirection: "row", alignItems: 'center', justifyContent: 'center', gap: 10 }}>
                 <Text style={[styles.primaryBtnText, { textAlign: 'center' }]}>
@@ -1359,7 +1365,7 @@ function CartScreen() {
                       />)}
                   </Animated.View>
                   <Text weight="bold" style={styles.successTitle}>{successOrder?.cancelledByCustomer ? (isRTL ? "\u062a\u0645 \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0637\u0644\u0628" : "Order cancelled") : (t("orderPlaced") ?? "Order placed!")}</Text>
-                  {!successOrder?.cancelledByCustomer && successOrder?.openingStatus?.isOpen !== false && <Text style={styles.successText}>{t("orderPlacedCopy") ?? "Your order is confirmed and on its way."}</Text>}
+                  {!successOrder?.cancelledByCustomer && successOrder?.openingStatus?.isOpen !== false && <Text style={styles.successText}>{successOrder?.fulfillmentType === "PICKUP" ? t("pickupOrderPlaced") : t("orderPlacedCopy")}</Text>}
                   {successOrder && <View style={{ width: "100%" }}>
                     <OrderCancellation cartpage ordersPage={false} order={successOrder} onUpdate={setSuccessOrder} />
                   </View>}
@@ -1399,7 +1405,14 @@ function CartScreen() {
                     <Text weight="bold" style={[styles.sheetTitle, { paddingTop: 16, paddingHorizontal: 16 }]}>{t("checkout")}</Text>
                   </Animated.View>
 
-                  <Animated.View
+                  <View style={{ paddingHorizontal: 16 }}>
+                    <FulfillmentChoice value={fulfillmentType} branch={selectedBranch} loading={branchLoading} disabled={submitting || applyingCoupon} onChange={next => {
+                      if (next === fulfillmentType) return;
+                      setFulfillmentType(next); setDeliveryEstimate(null); setSelectedCoupons([]); setAvailableCoupons([]);
+                      setCheckoutError(null); setShowAddresses(false); setShamCashPayment(null); setCouponError(""); resetAutoApply();
+                    }} />
+                  </View>
+                  {!isPickup && <Animated.View
                     style={{
                       marginBottom: 14,
                       paddingHorizontal: 16,
@@ -1504,7 +1517,7 @@ function CartScreen() {
                       </View>
                     )}
 
-                  </Animated.View>
+                  </Animated.View>}
 
                   <Animated.View
                     style={{
@@ -1555,7 +1568,7 @@ function CartScreen() {
                                 <Image source={require("../assets/bill.png")} style={{ width: 25, height: 25, objectFit: 'contain' }} />
                             }
                             <Text weight="bold" style={{ color: palette.text }}>
-                              {paymentMethod === 'WALLET' ? t('wallet') : paymentMethod === 'SHAM_CASH' ? t('shamCash') : t('cashOnDelivery')}
+                              {paymentMethod === 'WALLET' ? t('wallet') : paymentMethod === 'SHAM_CASH' ? t('shamCash') : t(isPickup ? 'cashOnPickup' : 'cashOnDelivery')}
                             </Text>
                           </View>
 
@@ -1604,7 +1617,7 @@ function CartScreen() {
                               }
 
                               <Text weight="bold" style={[styles.pillText, paymentMethod === method && styles.pillTextActive]}>
-                                {method === 'WALLET' ? t('wallet') : method === 'SHAM_CASH' ? t('shamCash') : t('cashOnDelivery')}
+                                {method === 'WALLET' ? t('wallet') : method === 'SHAM_CASH' ? t('shamCash') : t(isPickup ? 'cashOnPickup' : 'cashOnDelivery')}
                               </Text>
                             </TouchableOpacity>
                           ))}

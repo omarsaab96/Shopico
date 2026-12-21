@@ -229,6 +229,17 @@ const OrdersPage = () => {
   }, [selectedBranchId, searchTerm, statusFilter, paymentFilter, currencyFilter, fromDate, toDate]);
 
   const update = async (order: Order, status: string, paymentStatus?: string, driverId?: string): Promise<boolean> => {
+    if (order.fulfillmentType === "PICKUP" && status === "SHIPPING") {
+      await confirmAction({ title: t("errorTitle"), message: t("pickupNoShipping"), confirmLabel: t("close") });
+      mutatingRef.current = false;
+      return false;
+    }
+    if (order.fulfillmentType === "PICKUP" && status === "DELIVERED" && order.paymentMethod === "CASH_ON_DELIVERY" && (paymentStatus ?? order.paymentStatus) !== "CONFIRMED") {
+      mutatingRef.current = true;
+      const received = await confirmAction({ title: t("pickupConfirmCash"), message: t("pickupConfirmCashMessage").replace("{amount}", formatOrderMoney(order.total, order.currency)), confirmLabel: t("pickupCashReceived"), cancelLabel: t("cancel") });
+      if (!received) { mutatingRef.current = false; return false; }
+      paymentStatus = "CONFIRMED";
+    }
     if (order.paymentMethod === "SHAM_CASH" && status !== "PENDING" && (paymentStatus ?? order.paymentStatus) !== "CONFIRMED") {
       mutatingRef.current = true;
       const confirmed = await confirmAction({
@@ -240,7 +251,7 @@ const OrdersPage = () => {
       if (!confirmed) { mutatingRef.current = false; return false; }
       paymentStatus = "CONFIRMED";
     }
-    if ((status === "PROCESSING" || status === "SHIPPING") && !(driverId === undefined ? getDriverIdValue(order.driverId) : driverId)) {
+    if (order.fulfillmentType !== "PICKUP" && (status === "PROCESSING" || status === "SHIPPING") && !(driverId === undefined ? getDriverIdValue(order.driverId) : driverId)) {
       setDriverRequiredOrder({ order, status, paymentStatus });
       mutatingRef.current = false;
       return false;
@@ -375,7 +386,7 @@ const OrdersPage = () => {
 
       <div style={{}}>
         <div className="muted">
-          {t("driver")}: {getDriverLabel(order.driverId)}
+          {order.fulfillmentType === "PICKUP" ? t("pickupInStore") : `${t("driver")}: ${getDriverLabel(order.driverId)}`}
         </div>
       </div>
 
@@ -607,14 +618,14 @@ const OrdersPage = () => {
                       getOrderUserLabel(order)
                     )}
                   </td>
-                  <td>{formatOrderDateTime(order.createdAt)}</td>
+                  <td>{order.fulfillmentType === "PICKUP" && <div className="pill">{t("pickupInStore")}</div>}{formatOrderDateTime(order.createdAt)}</td>
                   <td>
                     {!order.isLocked && editingId === order._id && editDraft ? (
                       <button className="onHoverEdit" style={{ "backgroundColor": "transparent", "border": "none", "padding": 0 }} type="button" onClick={() => setActiveEditPicker("status")}>
-                        <StatusPill value={editDraft.status} />
+                        <StatusPill fulfillmentType={order.fulfillmentType} value={editDraft.status} />
                       </button>
                     ) : (
-                      <StatusPill value={order.status} />
+                      <StatusPill fulfillmentType={order.fulfillmentType} value={order.status} />
                     )}
                   </td>
                   <td>
@@ -634,7 +645,7 @@ const OrdersPage = () => {
                     ) : (
                       <div style={{}}>
                         <StatusPill value={order.paymentStatus} />
-                        <div style={{ "fontSize": 12 }}>{order.paymentMethod}</div>
+                        <div style={{ "fontSize": 12 }}>{order.fulfillmentType === "PICKUP" && order.paymentMethod === "CASH_ON_DELIVERY" ? t("cashOnPickup") : order.paymentMethod}</div>
                       </div>
                     )}
                   </td>
@@ -662,7 +673,7 @@ const OrdersPage = () => {
                         </button>
                       )
                     ) : (
-                      getDriverLabel(order.driverId)
+                      order.fulfillmentType === "PICKUP" ? t("pickupNoDriver") : getDriverLabel(order.driverId)
                     )}
                   </td>
                   <td>
@@ -777,7 +788,7 @@ const OrdersPage = () => {
                                 </div>
                                 <div className="muted">{formatOrderDateTime(order.createdAt)}</div>
                                 <div className="muted">
-                                  <StatusPill value={order.status} />
+                                  <StatusPill fulfillmentType={order.fulfillmentType} value={order.status} />
                                 </div>
                               </div>
                               <button className="ghost-btn" type="button" onClick={() => openOrderDetails(order._id)}>
@@ -808,7 +819,7 @@ const OrdersPage = () => {
             </div>
             <div className="list">
               {activeEditPicker === "status" ? (
-                statuses.map((status) => (
+                statuses.filter(status => orders.find(order => order._id === editingId)?.fulfillmentType !== "PICKUP" || status !== "SHIPPING").map((status) => (
                   <button
                     key={status}
                     className="driver-picker-option"
@@ -819,8 +830,8 @@ const OrdersPage = () => {
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                      <strong>{tStatus(status)}</strong>
-                      <StatusPill value={status} />
+                      <strong>{orders.find(order => order._id === editingId)?.fulfillmentType === "PICKUP" && status === "DELIVERED" ? t("pickupCollected") : tStatus(status)}</strong>
+                      <StatusPill fulfillmentType={orders.find(order => order._id === editingId)?.fulfillmentType} value={status} />
                     </div>
                   </button>
                 ))

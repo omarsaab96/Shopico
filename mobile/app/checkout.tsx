@@ -1,3 +1,4 @@
+import FulfillmentChoice, { type FulfillmentType } from "../components/FulfillmentChoice";
 import ReplacementPreference from "../components/ReplacementPreference";
 import DeliveryPricingDetails from "../components/DeliveryPricingDetails";
 import type { DeliveryPricing } from "../lib/deliveryPricing";
@@ -6,7 +7,7 @@ import { TextInput } from "../components/TextInput";
 import { roundAmount } from "../lib/productUnits";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { View, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView } from "react-native";
 import Button from "../components/Button";
 import Screen from "../components/Screen";
 import Text from "../components/Text";
@@ -23,6 +24,8 @@ export default function Checkout() {
   const { items, clear } = useCart();
   const router = useRouter();
   const { user } = useAuth();
+  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("DELIVERY");
+  const isPickup = fulfillmentType === "PICKUP";
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [selected, setSelected] = useState<SavedAddress | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"CASH_ON_DELIVERY" | "SHAM_CASH" | "BANK_TRANSFER" | "WALLET">("WALLET");
@@ -105,8 +108,9 @@ export default function Checkout() {
 
   const subtotal = roundAmount(items.reduce((sum, i) => sum + roundAmount(i.price * i.quantity), 0));
   useEffect(() => {
-    if (!user || !selected || !selectedBranch) {
+    if (!user || (!isPickup && !selected) || !selectedBranch) {
       setDeliveryEstimate(null);
+      setDeliveryLoading(false);
       return;
     }
     let cancelled = false;
@@ -114,7 +118,7 @@ export default function Checkout() {
     setDeliveryLoading(true);
     setOrderError("");
     api
-      .post("/orders/delivery-estimate", { addressId: selected._id })
+      .post("/orders/delivery-estimate", { fulfillmentType, ...(isPickup ? {} : { addressId: selected!._id }) })
       .then((res) => {
         if (!cancelled) setDeliveryEstimate(res.data.data || null);
       })
@@ -124,9 +128,9 @@ export default function Checkout() {
     return () => {
       cancelled = true;
     };
-  }, [user, selected?._id, selectedBranch?._id, deliveryAttempt]);
+  }, [user, selected?._id, selectedBranch?._id, deliveryAttempt, fulfillmentType]);
   const distanceKm = deliveryEstimate?.distanceKm ?? 0;
-  const deliveryFee = deliveryEstimate?.deliveryFee ?? 0;
+  const deliveryFee = isPickup ? 0 : deliveryEstimate?.deliveryFee ?? 0;
   const effectiveDeliveryFee = couponFreeDelivery ? 0 : deliveryFee;
   const total = roundAmount(Math.max(0, subtotal + effectiveDeliveryFee - couponDiscount));
   const toOld = (value: number) => value * 100;
@@ -146,9 +150,9 @@ export default function Checkout() {
         deliveryFee,
         currencyId: selectedCurrency?._id,
       })
-      .then((res) => setAvailableCoupons(res.data.data || []))
+      .then((res) => setAvailableCoupons((res.data.data || []).filter((coupon: any) => !isPickup || !coupon.freeDelivery)))
       .catch(() => setAvailableCoupons([]));
-  }, [user, items, subtotal, deliveryFee, selectedCurrency?._id]);
+  }, [user, items, subtotal, deliveryFee, selectedCurrency?._id, fulfillmentType]);
 
   useEffect(() => {
     fetchAvailableCoupons();
@@ -165,7 +169,7 @@ export default function Checkout() {
   useEffect(() => {
     if (autoApplyDisabled || couponCode.trim()) return;
     if (!availableCoupons.length) return;
-    const sorted = availableCoupons.filter(coupon => !coupon.disabled).sort((a, b) => (b.discount || 0) - (a.discount || 0));
+    const sorted = availableCoupons.filter(coupon => (!isPickup || !coupon.freeDelivery) && !coupon.disabled).sort((a, b) => (b.discount || 0) - (a.discount || 0));
     const best = sorted[0];
     if (!best) return;
     setCouponCode(best.code || "");
@@ -191,6 +195,7 @@ export default function Checkout() {
         items: items.map(toCheckoutItem),
       });
       const freeDelivery = Boolean(res.data.data?.freeDelivery);
+      if (isPickup && freeDelivery) { setCouponError(t("pickupDeliveryCouponUnavailable")); return; }
       const discount = freeDelivery ? 0 : res.data.data?.discount || 0;
       setCouponDiscount(discount);
       setCouponFreeDelivery(freeDelivery);
@@ -206,6 +211,7 @@ export default function Checkout() {
   };
 
   const applyAvailableCoupon = (coupon: any) => {
+    if (isPickup && coupon.freeDelivery) { setCouponError(t("pickupDeliveryCouponUnavailable")); return; }
     setCouponCode(coupon.code || "");
     setCouponDiscount(coupon.discount || 0);
     setCouponFreeDelivery(Boolean(coupon.freeDelivery));
@@ -230,11 +236,11 @@ export default function Checkout() {
       router.push("/email-verification?returnTo=/checkout" as any);
       return;
     }
-    if (!selected || !deliveryEstimate || deliveryLoading || submitting) return;
+    if ((!isPickup && !selected) || !selectedBranch || !deliveryEstimate || deliveryLoading || submitting) return;
     setSubmitting(true);
     setOrderError("");
     try {
-      const latest = (await api.post("/orders/delivery-estimate", { addressId: selected._id })).data.data;
+      const latest = (await api.post("/orders/delivery-estimate", { fulfillmentType, ...(isPickup ? {} : { addressId: selected!._id }) })).data.data;
       if (!latest || !Number.isFinite(latest.deliveryFee)) throw new Error(t("deliveryEstimateFailed"));
       setDeliveryEstimate(latest);
       if (latest.deliveryFee !== deliveryEstimate.deliveryFee) {
@@ -243,7 +249,8 @@ export default function Checkout() {
         return;
       }
       const response = await api.post("/orders", {
-        addressId: selected._id,
+        fulfillmentType,
+        ...(isPickup ? {} : { addressId: selected!._id }),
         expectedDeliveryFee: latest.deliveryFee,
         paymentMethod,
         acceptReplacements,
@@ -261,7 +268,13 @@ export default function Checkout() {
 
   return (
     <Screen>
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <Text style={styles.title}>{t("checkout")}</Text>
+      <FulfillmentChoice value={fulfillmentType} branch={selectedBranch} disabled={submitting || applyingCoupon} onChange={next => {
+        if (next === fulfillmentType) return;
+        setFulfillmentType(next); setDeliveryEstimate(null); setCouponCode(""); setCouponDiscount(0); setCouponFreeDelivery(false); setAvailableCoupons([]); setOrderError(""); setCouponError("");
+      }} />
+      {!isPickup && <>
       <Text style={styles.section}>{t("address")}</Text>
       <View style={styles.card}>
         {selected ? (
@@ -279,6 +292,7 @@ export default function Checkout() {
           <Text style={styles.secondaryText}>{selected ? t("change") ?? "Change address" : t("addAddress") ?? "Add address"}</Text>
         </TouchableOpacity>
       </View>
+      </>}
       <View style={styles.card}>
         <Text style={styles.section}>{t("paymentMethod") ?? "Payment"}</Text>
         <View style={styles.row}>
@@ -288,7 +302,7 @@ export default function Checkout() {
               style={[styles.pill, paymentMethod === method && styles.pillActive]}
               onPress={() => setPaymentMethod(method as any)}
             >
-              {method}
+              {method === "CASH_ON_DELIVERY" && isPickup ? t("cashOnPickup") : method}
             </Text>
           ))}
         </View>
@@ -360,9 +374,9 @@ export default function Checkout() {
       </View>
       <ReplacementPreference value={acceptReplacements} onValueChange={setAcceptReplacements} disabled={submitting} />
       <View style={styles.card}>
-        <Text style={styles.muted}>
+        {!isPickup && <Text style={styles.muted}>
           {t("distance")}: {distanceKm.toLocaleString()} {t("km")}
-        </Text>
+        </Text>}
         <Text style={styles.muted}>
           {t("subtotal")}: {formatMoney(subtotal, primaryCurrency)}
         </Text>
@@ -375,7 +389,7 @@ export default function Checkout() {
         <Text style={styles.mutedSmall}>
           {t("oldPrice")}: {formatMoney(toOld(effectiveDeliveryFee), primaryCurrency)}
         </Text>
-        {!couponFreeDelivery && <DeliveryPricingDetails pricing={deliveryEstimate?.deliveryPricing} currency={primaryCurrency} />}
+        {!isPickup && !couponFreeDelivery && <DeliveryPricingDetails pricing={deliveryEstimate?.deliveryPricing} currency={primaryCurrency} />}
         {couponDiscount > 0 && (
           <>
             <Text style={styles.muted}>
@@ -395,8 +409,9 @@ export default function Checkout() {
       </View>
       <StoreClosedNotice status={deliveryEstimate?.openingStatus} />
       {orderError ? <Text style={{ color: "#dc2626", marginBottom: 12 }}>{orderError}</Text> : null}
-      {!deliveryEstimate && !deliveryLoading && selected && <Button title={t("retryDeliveryPricing")} secondary onPress={() => setDeliveryAttempt(value => value + 1)} />}
+      {!deliveryEstimate && !deliveryLoading && (isPickup || selected) && <Button title={t("retryDeliveryPricing")} secondary onPress={() => setDeliveryAttempt(value => value + 1)} />}
       <Button title={t("placeOrder")} onPress={placeOrder} disabled={deliveryLoading || submitting || !deliveryEstimate} />
+      </ScrollView>
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ const orderItemSchema = z.object({
 });
 
 export const createOrderSchema = z.object({
+  fulfillmentType: z.enum(["DELIVERY", "PICKUP"]).default("DELIVERY"),
   address: z.string().min(3).optional(),
   lat: z.number().optional(),
   lng: z.number().optional(),
@@ -24,6 +25,7 @@ export const createOrderSchema = z.object({
 });
 
 export const deliveryEstimateSchema = z.object({
+  fulfillmentType: z.enum(["DELIVERY", "PICKUP"]).default("DELIVERY"),
   addressId: z.string().optional(),
   lat: z.number().optional(),
   lng: z.number().optional(),

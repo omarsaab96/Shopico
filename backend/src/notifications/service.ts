@@ -47,6 +47,7 @@ export async function dispatchEvent(event: any) {
     SHIPPING: { en: "out for delivery", ar: "في الطريق إليك" }, DELIVERED: { en: "delivered", ar: "تم توصيله" },
     CANCELLED: { en: "cancelled", ar: "تم إلغاؤه" },
   };
+  if (event.fulfillmentType === "PICKUP") statusText.DELIVERED = { en: "collected from the store", ar: "تم استلامه من المتجر" };
   switch (event.type) {
     case "ORDER_ITEM_REPLACED": {
       title = { en: "Item replaced", ar: "تم استبدال منتج" };

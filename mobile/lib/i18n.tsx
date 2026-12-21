@@ -6,6 +6,16 @@ import { reloadAppAsync } from "expo";
 import { Lang, LANGUAGE_STORAGE_KEY, prepareLanguageDirection, restoreLanguage } from "./languageRuntime";
 
 const baseStrings = {
+  pickupDeliveryCouponUnavailable: "Delivery coupons cannot be used for store pickup.",
+  "fulfillmentMethod": "How would you like to receive your order?",
+  "homeDelivery": "Delivery",
+  "pickupInStore": "Pick up in store",
+  "pickupLocation": "Pickup location",
+  "pickupNoDeliveryFee": "Collect your order at this store. No delivery fee.",
+  "pickupStoreUnavailable": "Could not load the pickup store. Please try again.",
+  "pickupCollected": "Collected",
+  "cashOnPickup": "Cash at pickup",
+  "pickupOrderPlaced": "Your order is confirmed for pickup at the store.",
   referralRetry: "Try again",
   inviteFriend: "Invite a friend",
   inviteFriendHint: "Share your personal invite with a friend. They can scan your QR code or enter your code when creating an account.",
@@ -385,6 +395,16 @@ const baseStrings = {
 };
 
 const arStrings: Record<string, string> = {
+  pickupDeliveryCouponUnavailable: "لا يمكن استخدام قسائم التوصيل عند الاستلام من المتجر.",
+  "fulfillmentMethod": "كيف ترغب باستلام طلبك؟",
+  "homeDelivery": "توصيل إلى العنوان",
+  "pickupInStore": "استلام من المتجر",
+  "pickupLocation": "موقع الاستلام",
+  "pickupNoDeliveryFee": "استلم طلبك من هذا المتجر دون رسوم توصيل.",
+  "pickupStoreUnavailable": "تعذر تحميل متجر الاستلام. حاول مجدداً.",
+  "pickupCollected": "تم الاستلام",
+  "cashOnPickup": "الدفع نقداً عند الاستلام من المتجر",
+  "pickupOrderPlaced": "تم تأكيد طلبك للاستلام من المتجر.",
   referralRetry: "حاول مجدداً",
   inviteFriend: "دعوة صديق",
   inviteFriendHint: "شارك دعوتك الشخصية مع صديق. يمكنه مسح رمز QR أو إدخال رمزك عند إنشاء حساب.",

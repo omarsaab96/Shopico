@@ -79,6 +79,7 @@ export interface ICashSettlement {
 }
 
 export interface IOrder extends Document {
+  fulfillmentType: "DELIVERY" | "PICKUP";
   isLocked: boolean;
   lockedAt?: Date | null;
   lockedBy?: Types.ObjectId | string | null;
@@ -166,6 +167,7 @@ const DriverLocationSchema = new Schema<IOrderDriverLocation>(
 
 const OrderSchema = new Schema<IOrder>(
   {
+    fulfillmentType: { type: String, enum: ["DELIVERY", "PICKUP"], default: "DELIVERY", immutable: true },
     isLocked: { type: Boolean, default: false },
     lockedAt: { type: Date, default: null },
     lockedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },

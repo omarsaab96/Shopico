@@ -31,3 +31,10 @@ describe("order map previews", () => {
     }
   });
 });
+
+
+it("pickup previews never expose driver coordinates", () => {
+  const preview = orderPreviewCoordinates({ ...order, fulfillmentType: "PICKUP" });
+  expect(preview.driver).toBeNull();
+  expect(preview.destination).toEqual({ latitude: 33.5, longitude: 36.3 });
+});

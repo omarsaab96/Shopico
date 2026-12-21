@@ -79,10 +79,10 @@ export default function OrderDetailWeb() {
         <OrderCancellation cartpage={false} ordersPage order={order} onUpdate={setOrder} />
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{t("status") ?? "Status"}</Text>
-          <Text style={styles.sectionValue}>{orderStatus ? t(orderStatus) : "-"}</Text>
+          <Text style={styles.sectionValue}>{order.fulfillmentType === "PICKUP" && orderStatus === "DELIVERED" ? t("pickupCollected") : orderStatus ? t(orderStatus) : "-"}</Text>
         </View>
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>{t("delivery") ?? "Delivery"}</Text>
+          <Text style={styles.sectionTitle}>{t(order.fulfillmentType === "PICKUP" ? "pickupLocation" : "delivery")}</Text>
           {addressLabel ? <Text style={styles.sectionLabel}>{addressLabel}</Text> : null}
           <Text style={styles.sectionValue}>{orderAddress}</Text>
         </View>

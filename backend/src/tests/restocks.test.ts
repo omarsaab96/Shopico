@@ -45,8 +45,8 @@ test("stores kg separately from selling units and resolves with attribution once
   expect(String(saved?.resolvedBy)).toBe(String(staff._id)); expect(saved?.resolvedAt).toBeInstanceOf(Date);
   expect((await Product.findById(product._id))?.unit).toBe("g");
 });
-test("rejects invalid quantities, mismatched units and cross-branch products", async () => {
-  for (const [quantity, unit] of [[0, "kg"], [-1, "g"], [1.5, "box"], [10, "piece"], [10, "ml"]]) {
+test("rejects invalid quantities, unsupported units and cross-branch products", async () => {
+  for (const [quantity, unit] of [[0, "kg"], [-1, "g"], [1.5, "box"], [1.5, "piece"], [10, "unsupported"], [1e10, "ml"]]) {
     expect((await request("POST", "", { productId: String(product._id), quantity, unit })).status).toBe(400);
   }
   expect((await request("POST", "", { productId: String(product._id), quantity: 2, unit: "box" })).status).toBe(201);
@@ -64,4 +64,20 @@ test("enforces individual permissions and branch isolation", async () => {
   expect((await (await request("GET", "", undefined, other)).json()).data.total).toBe(0);
   staff.role = "customer"; await staff.save();
   expect((await request("GET")).status).toBe(403);
+});
+
+
+test("all supported request units work with every product selling unit", async () => {
+  for (const sellingUnit of ["piece", "g", "ml"]) {
+    product.unit = sellingUnit; await product.save();
+    for (const unit of ["piece", "box", "g", "kg", "ml", "l"]) {
+      const quantity = ["piece", "box"].includes(unit) ? 2 : 1.5;
+      const response = await request("POST", "", { productId: String(product._id), quantity, unit });
+      expect(response.status).toBe(201);
+      const entry = (await response.json()).data;
+      expect(entry).toMatchObject({ quantity, unit, status: "PENDING" });
+      expect(await RestockRequest.findById(entry._id).lean()).toMatchObject({ quantity, unit });
+    }
+    expect((await Product.findById(product._id))?.unit).toBe(sellingUnit);
+  }
 });

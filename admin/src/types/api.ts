@@ -104,6 +104,7 @@ export interface OrderReplacement {
 }
 
 export interface Order {
+  fulfillmentType?: "DELIVERY" | "PICKUP";
   replacements?: OrderReplacement[];
   replacementBalanceDue?: number;
   replacementWalletCredit?: number;
