@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import type { Order, OrderItem } from "../types/api";
 import { useI18n } from "../context/I18nContext";
 import { unitLabel } from "../utils/productUnits";
 
-export default function OrderItemViewer({ order, index, onClose, formatMoney }: { order: Order; index: number; onClose: () => void; formatMoney: (amount: number) => string }) {
+export default function OrderItemViewer({ order, index, onClose, formatMoney, actions }: { order: Order; index: number; actions?: ReactNode; onClose: () => void; formatMoney: (amount: number) => string }) {
   const { lang, t } = useI18n();
   const copy = (en: string, ar: string) => lang === "ar" ? ar : en;
   const item = order.items[index];
@@ -15,6 +16,7 @@ export default function OrderItemViewer({ order, index, onClose, formatMoney }: 
     <div className="modal-header"><h3>{copy("Ordered item details", "تفاصيل المنتج المطلوب")}</h3><button type="button" className="ghost-btn" aria-label={t("close")} onClick={onClose}>×</button></div>
       {item && <section dir={lang === "ar" ? "rtl" : "ltr"} style={{ minWidth: 0 }}>
         <h3>{name(item)}</h3>
+        {actions}
         <div className="order-item-viewer-images">{images.map(image => <img key={image.url} src={image.url} alt={name(item)} />)}</div>
         {!images.length && <p className="muted">{copy("No image available", "لا توجد صورة")}</p>}
         {product?.description && <p style={{ whiteSpace: "pre-wrap" }}>{product.description}</p>}

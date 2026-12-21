@@ -4704,3 +4704,7 @@ input[type="range"]::-moz-range-thumb {
 .order-item-viewer dt { font-weight: 600; }
 .order-item-viewer dd { margin: 4px 0 16px; }
 @media (max-width: 600px) { .order-items-layout { gap: 10px; } .order-item-viewer { padding: 12px; } }
+
+.order-item-name { min-width: 0; overflow-wrap: anywhere; }
+.order-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.order-item-actions button { white-space: normal; }

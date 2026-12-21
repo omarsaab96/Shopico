@@ -1,6 +1,5 @@
 import OrderItemViewer from "./OrderItemViewer";
 import ReplacementItemModal from "./ReplacementItemModal";
-import ModalSurface from "./ModalSurface";
 import { unitLabel } from "../utils/productUnits";
 import { useEffect, useState } from "react";
 import Card from "./Card";
@@ -19,7 +18,6 @@ type Props = {
 export default function OrderItems({ order, canRefund, onChange, formatMoney, currencySymbol }: Props) {
   const { t, lang } = useI18n();
   const [viewIndex, setViewIndex] = useState<number | null>(null);
-  const [choiceIndex, setChoiceIndex] = useState<number | null>(null);
   const [replacementIndex, setReplacementIndex] = useState<number | null>(null);
   const [editor, setEditor] = useState<{ itemIndex: number; quantity: number; requestId: string } | null>(null);
   const [preview, setPreview] = useState<ItemRefundPreview | null>(null);
@@ -81,12 +79,27 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
     } finally { setBusy(false); }
   };
 
+  const itemActions = (index: number) => {
+    const item = order.items[index];
+    if (!eligible || !item) return null;
+    const disabled = busy || hasPendingRefund || item.quantity - (item.refundedQuantity || 0) <= 0;
+    return <div className="order-item-actions" onClick={event => event.stopPropagation()}>
+      <button type="button" className="ghost-btn" disabled={disabled} onClick={() => {
+        setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() });
+        setPreview(null); setError(""); setSuccess(false);
+      }}>{t("orders.refundItem")}</button>
+      {order.acceptReplacements && <button type="button" className="ghost-btn" disabled={disabled} onClick={() => {
+        setEditor(null); setReplacementIndex(index); setPreview(null); setError(""); setSuccess(false);
+      }}>{t("orders.replaceItem")}</button>}
+    </div>;
+  };
+
   return (
     <Card title={t("orders.items")} subTitle={`(${order.items.length})`}>
       <div className={viewIndex !== null ? "order-items-layout is-split" : "order-items-layout"}>
       <div className="order-items-table" dir={lang === "ar" ? "rtl" : "ltr"}>
       <table className="table">
-        <thead><tr><th>{t("name")}</th><th>{t("price")}</th><th>{t("orders.remainingOriginalQuantity")}</th><th>{t("orders.refundedQuantity")}</th><th>{t("total")}</th>{eligible && <th />}</tr></thead>
+        <thead><tr><th>{t("name")}</th><th>{t("price")}</th><th>{t("orders.remainingOriginalQuantity")}</th><th>{t("orders.refundedQuantity")}</th><th>{t("total")}</th></tr></thead>
         <tbody>{order.items.map((item, index) => {
           const remaining = item.quantity - (item.refundedQuantity || 0);
           const label = variantLabel(item);
@@ -95,26 +108,16 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
           return <tr key={index} className={`order-item-clickable${viewIndex === index ? " is-selected" : ""}`} aria-selected={viewIndex === index} tabIndex={0} aria-label={itemName(item)} onClick={() => setViewIndex(index)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewIndex(index); } }}>
             <td><div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {image && <img src={image} alt={label || name(item.product)} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />}
-              <div>{name(item.product)}{label && <div className="muted">{label}</div>}</div>
+              <div className="order-item-name">{name(item.product)}{label && <div className="muted">{label}</div>}{itemActions(index)}</div>
             </div></td><td>{formatMoney(item.price)} / 1 {unitLabel(item, lang === "ar")}</td><td>{remaining} / {item.quantity} {unitLabel(item, lang === "ar")}</td>
             <td>{item.refundedQuantity || 0} {unitLabel(item, lang === "ar")}</td><td>{formatMoney(item.price * remaining)}</td>
-            {eligible && <td><button type="button" className="ghost-btn" disabled={busy || hasPendingRefund || remaining <= 0} onClick={event => { event.stopPropagation(); if (order.acceptReplacements) { setEditor(null); setChoiceIndex(index); } else setEditor({ itemIndex: index, quantity: 1, requestId: crypto.randomUUID() }); setPreview(null); setError(""); setSuccess(false); }}>{t("orders.refundItem")}</button></td>}
+
           </tr>;
         })}</tbody>
       </table>
       </div>
-      {viewIndex !== null && <OrderItemViewer order={order} index={viewIndex} onClose={() => setViewIndex(null)} formatMoney={formatMoney} />}
+      {viewIndex !== null && <OrderItemViewer order={order} index={viewIndex} actions={itemActions(viewIndex)} onClose={() => setViewIndex(null)} formatMoney={formatMoney} />}
       </div>
-      {choiceIndex !== null && <div className="modal-backdrop" onClick={() => setChoiceIndex(null)}>
-        <ModalSurface className="modal" role="dialog" aria-modal="true" aria-labelledby="replace-or-refund-title" onClick={event => event.stopPropagation()}>
-          <div className="modal-header"><div id="replace-or-refund-title" className="modal-title">{t("orders.replaceOrRefund")}</div><button type="button" className="ghost-btn" onClick={() => setChoiceIndex(null)}>{t("close")}</button></div>
-          <p>{itemName(order.items[choiceIndex])}</p>
-          <div className="modal-actions">
-            <button type="button" className="ghost-btn" onClick={() => { setEditor({ itemIndex: choiceIndex, quantity: 1, requestId: crypto.randomUUID() }); setChoiceIndex(null); }}>{t("orders.refundItem")}</button>
-            <button type="button" className="primary" onClick={() => { setReplacementIndex(choiceIndex); setChoiceIndex(null); }}>{t("orders.replaceItem")}</button>
-          </div>
-        </ModalSurface>
-      </div>}
       {replacementIndex !== null && <ReplacementItemModal order={order} itemIndex={replacementIndex} onChange={onChange} onClose={() => setReplacementIndex(null)} formatMoney={formatMoney} />}
       {!!order.replacements?.length && <div className="order-refund-history">
         <h4>{t("orders.replacementHistory")}</h4>
