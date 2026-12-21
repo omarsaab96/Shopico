@@ -211,8 +211,3 @@ Deploy the backend and mobile changes together and install the updated mobile de
 Checkout offers **Delivery** or **Pick up in store**, using the currently selected branch. Pickup displays the store address, requires no customer address, and has no delivery fee or route calculation. The backend stores `fulfillmentType: PICKUP`, snapshots the store address/location, and enforces zero delivery charges. Existing orders and requests without this field continue to use delivery. Minimum order amounts, product coupons, payment methods and cancellation rules still apply; delivery-only coupons cannot be used for pickup.
 
 Admin orders identify pickup explicitly and allow preparation without a driver. Marking a pickup order **Collected** uses the existing `DELIVERED` completion state, preserving points and payment processing. Cash pickup completion asks staff to confirm receipt and saves payment confirmation together with completion. Pickup orders cannot be assigned drivers, enter shipping, or use driver tracking. Deploy backend, admin and mobile changes together.
-
-
-## Development barcode simulation
-
-In an Expo development build, staff with `products:view` can open **Scan** and tap **Simulate scan (development)** to run barcode `8697480069140` through the normal branch-scoped product lookup and results flow. Camera access is not required for the simulation. The control and simulation handler are guarded by `__DEV__` and are unavailable to customers and production builds. Product results still come from the backend; the barcode must belong to a product in the staff member's selected/assigned branch.
