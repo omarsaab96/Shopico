@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { AuditLog } from "../models/AuditLog";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { existsSync } from "fs";
 import mongoose, { Types } from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
@@ -80,4 +81,39 @@ test("all supported request units work with every product selling unit", async (
     }
     expect((await Product.findById(product._id))?.unit).toBe(sellingUnit);
   }
+});
+
+
+test("admins can delete pending, acquired and cancelled requests in their branch", async () => {
+  staff.role = "admin"; await staff.save();
+  for (const status of ["PENDING", "ACQUIRED", "CANCELLED"]) {
+    const entry = await RestockRequest.create({ branchId: branch, product: product._id, productName: product.name, requestedBy: staff._id, quantity: 10, unit: "kg", status });
+    const response = await request("DELETE", `/${entry._id}`);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.deleted).toBe(true);
+    expect(await RestockRequest.findById(entry._id)).toBeNull();
+    expect((await request("DELETE", `/${entry._id}`)).status).toBe(404);
+  }
+  expect((await (await request("GET")).json()).data.total).toBe(0);
+  expect(await Product.findById(product._id)).not.toBeNull();
+});
+test("non-admin roles cannot delete requests even with restock management permission", async () => {
+  const entry = await RestockRequest.create({ branchId: branch, product: product._id, productName: product.name, requestedBy: staff._id, quantity: 10, unit: "kg" });
+  for (const role of ["staff", "manager", "customer", "driver"]) {
+    staff.role = role; await staff.save();
+    expect((await request("DELETE", `/${entry._id}`)).status).toBe(403);
+    expect(await RestockRequest.findById(entry._id)).not.toBeNull();
+  }
+});
+test("deletion is scoped to the selected assigned branch and validates IDs", async () => {
+  staff.role = "admin";
+  const otherBranch = String(new Types.ObjectId()); staff.branchIds.push(otherBranch); await staff.save();
+  const entry = await RestockRequest.create({ branchId: otherBranch, product: product._id, productName: product.name, requestedBy: staff._id, quantity: 10, unit: "kg" });
+  expect((await request("DELETE", `/${entry._id}`)).status).toBe(404);
+  expect(await RestockRequest.findById(entry._id)).not.toBeNull();
+  expect((await request("DELETE", "/invalid-id")).status).toBe(400);
+  expect((await request("DELETE", `/${entry._id}`, undefined, otherBranch)).status).toBe(200);
+  await vi.waitFor(async () => {
+    expect(await AuditLog.countDocuments({ "metadata.path": `/api/restocks/${entry._id}`, "metadata.method": "DELETE", user: staff._id, result: "SUCCESS", "metadata.branchId": otherBranch })).toBe(1);
+  });
 });

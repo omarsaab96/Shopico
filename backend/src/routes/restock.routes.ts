@@ -43,4 +43,10 @@ router.patch("/:id", requirePermissions("restocks:view", "restocks:manage"), cat
   if (!updated) return sendError(res, "Request is unavailable or already resolved. Refresh the list.", 409);
   sendSuccess(res, updated);
 }));
+router.delete("/:id", authorize("admin"), catchAsync(async (req, res) => {
+  const id = objectId.parse(req.params.id);
+  const deleted = await RestockRequest.findOneAndDelete({ _id: id, branchId: req.branchId });
+  if (!deleted) return sendError(res, "Restock request not found", 404);
+  sendSuccess(res, { deleted: true });
+}));
 export default router;

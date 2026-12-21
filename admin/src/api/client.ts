@@ -480,3 +480,6 @@ export const fetchRestocks = async (branchId: string, page: number, status: stri
   (await api.get<{ data: { items: RestockEntry[]; total: number } }>("/restocks", { headers: { "x-branch-id": branchId }, params: { page, status: status || undefined }, signal })).data.data;
 export const resolveRestock = async (branchId: string, id: string, status: "ACQUIRED" | "CANCELLED") =>
   api.patch(`/restocks/${id}`, { status }, { headers: { "x-branch-id": branchId } });
+
+export const deleteRestock = async (branchId: string, id: string) =>
+  api.delete(`/restocks/${id}`, { headers: { "x-branch-id": branchId } });

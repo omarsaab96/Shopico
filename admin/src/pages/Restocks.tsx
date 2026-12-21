@@ -1,6 +1,8 @@
+import { useAuth } from "../context/AuthContext";
+import { confirmAction } from "../utils/confirmation";
 import Card from "../components/Card";
-import { useEffect, useState } from "react";
-import { fetchRestocks, resolveRestock, type RestockEntry } from "../api/client";
+import { useEffect, useRef, useState } from "react";
+import { fetchRestocks, resolveRestock, deleteRestock, type RestockEntry } from "../api/client";
 import { useBranch } from "../context/BranchContext";
 import { usePermissions } from "../hooks/usePermissions";
 import { useI18n } from "../context/I18nContext";
@@ -8,6 +10,11 @@ import { useI18n } from "../context/I18nContext";
 export default function Restocks() {
   const { selectedBranchId } = useBranch();
   const { can } = usePermissions();
+  const { user } = useAuth();
+  const canDelete = user?.role === "admin";
+  const busyRef = useRef(false);
+  const branchRef = useRef(selectedBranchId);
+  branchRef.current = selectedBranchId;
   const { lang } = useI18n();
   const copy = (en: string, ar: string) => lang === "ar" ? ar : en;
   const [status, setStatus] = useState("PENDING");
@@ -31,11 +38,32 @@ export default function Restocks() {
   const statusLabel = (value: string) => value === "PENDING" ? copy("Pending", "قيد الانتظار") : value === "ACQUIRED" ? copy("Acquired", "تم التوريد") : copy("Cancelled", "ملغي");
   const unitLabel = (value: string) => ({ piece: copy("pieces", "قطعة"), box: copy("boxes", "صندوق"), g: copy("g", "غ"), kg: copy("kg", "كغ"), ml: copy("ml", "مل"), l: copy("L", "لتر") }[value] || value);
   const resolve = async (entry: RestockEntry, next: "ACQUIRED" | "CANCELLED") => {
-    if (!selectedBranchId || busy) return;
+    if (!selectedBranchId || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true); setError("");
     try { await resolveRestock(selectedBranchId, entry._id, next); setRevision(value => value + 1); }
     catch (err: any) { setError(err?.response?.data?.message || copy("Could not update request.", "تعذر تحديث الطلب.")); }
-    finally { setBusy(false); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
+  const remove = async (entry: RestockEntry) => {
+    if (!canDelete || !selectedBranchId || busyRef.current) return;
+    const branchId = selectedBranchId;
+    busyRef.current = true; setBusy(true); setError("");
+    try {
+      const confirmed = await confirmAction({
+        title: copy("Delete restock request", "حذف طلب التزويد"),
+        message: `${entry.productName} · ${entry.quantity} ${unitLabel(entry.unit)}\n\n${copy("Permanently delete this restock request? This cannot be undone.", "هل تريد حذف طلب التزويد نهائياً؟ لا يمكن التراجع عن هذا الإجراء.")}`,
+        confirmLabel: copy("Delete request", "حذف الطلب"), cancelLabel: copy("Cancel", "إلغاء"), danger: true,
+      });
+      if (!confirmed || branchRef.current !== branchId) return;
+      await deleteRestock(branchId, entry._id);
+      if (branchRef.current === branchId) {
+        if (data.items.length === 1 && page > 1) setPage(value => value - 1);
+        setRevision(value => value + 1);
+      }
+    } catch (err: any) {
+      if (branchRef.current === branchId) setError(err?.response?.data?.message || copy("Could not delete request.", "تعذر حذف الطلب."));
+    } finally { busyRef.current = false; setBusy(false); }
   };
   const totalPages = Math.max(1, Math.ceil(data.total / 50));
   const date = (value: string) => new Date(value).toLocaleString(lang === "ar" ? "ar-SY" : "en-GB");
@@ -65,7 +93,13 @@ export default function Restocks() {
               <td><div>{entry.requestedBy?.name || "—"}</div><time className="muted restock-meta" dateTime={entry.createdAt}>{date(entry.createdAt)}</time></td>
               <td><div className="restock-note">{entry.note || <span className="muted">—</span>}</div></td>
               <td><span className={`restock-status restock-status-${entry.status.toLowerCase()}`}>{statusLabel(entry.status)}</span>{entry.resolvedAt && <div className="muted restock-meta restock-resolution">{entry.resolvedBy?.name}<time dateTime={entry.resolvedAt}>{date(entry.resolvedAt)}</time></div>}</td>
-              <td>{can("restocks:manage") && entry.status === "PENDING" ? <div className="restock-actions"><button type="button" className="primary" disabled={busy} onClick={() => void resolve(entry, "ACQUIRED")}>{copy("Mark acquired", "تم التوريد")}</button><button type="button" className="ghost-btn" disabled={busy} onClick={() => void resolve(entry, "CANCELLED")}>{copy("Cancel request", "إلغاء الطلب")}</button></div> : <span className="muted">—</span>}</td>
+              <td>{canDelete || (can("restocks:manage") && entry.status === "PENDING") ? <div className="restock-actions">
+                {can("restocks:manage") && entry.status === "PENDING" && <>
+                  <button type="button" className="primary" disabled={busy} onClick={() => void resolve(entry, "ACQUIRED")}>{copy("Mark acquired", "تم التوريد")}</button>
+                  <button type="button" className="ghost-btn" disabled={busy} onClick={() => void resolve(entry, "CANCELLED")}>{copy("Cancel request", "إلغاء الطلب")}</button>
+                </>}
+                {canDelete && <button type="button" className="ghost-btn danger" disabled={busy} onClick={() => void remove(entry)}>{copy("Delete", "حذف")}</button>}
+              </div> : <span className="muted">—</span>}</td>
             </tr>)}
             {!loading && !error && !data.items.length && <tr><td colSpan={columns.length}><div className="restocks-empty" role="status"><div className="empty-title">{copy("No requests found", "لا توجد طلبات")}</div><div className="muted">{copy("Restock requests for this branch will appear here. Choose another status or refresh to check for updates.", "ستظهر طلبات التزويد لهذا الفرع هنا. اختر حالة أخرى أو حدّث الصفحة للاطلاع على المستجدات.")}</div></div></td></tr>}
           </tbody>
