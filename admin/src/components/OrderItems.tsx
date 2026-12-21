@@ -83,6 +83,8 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
 
   return (
     <Card title={t("orders.items")} subTitle={`(${order.items.length})`}>
+      <div className={viewIndex !== null ? "order-items-layout is-split" : "order-items-layout"}>
+      <div className="order-items-table" dir={lang === "ar" ? "rtl" : "ltr"}>
       <table className="table">
         <thead><tr><th>{t("name")}</th><th>{t("price")}</th><th>{t("orders.remainingOriginalQuantity")}</th><th>{t("orders.refundedQuantity")}</th><th>{t("total")}</th>{eligible && <th />}</tr></thead>
         <tbody>{order.items.map((item, index) => {
@@ -90,7 +92,7 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
           const label = variantLabel(item);
           const image = itemVariant(item)?.images?.[0]?.url
             || (typeof item.product === "object" ? item.product?.images?.[0]?.url : undefined);
-          return <tr key={index} className="order-item-clickable" tabIndex={0} aria-label={itemName(item)} onClick={() => setViewIndex(index)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewIndex(index); } }}>
+          return <tr key={index} className={`order-item-clickable${viewIndex === index ? " is-selected" : ""}`} aria-selected={viewIndex === index} tabIndex={0} aria-label={itemName(item)} onClick={() => setViewIndex(index)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewIndex(index); } }}>
             <td><div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {image && <img src={image} alt={label || name(item.product)} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />}
               <div>{name(item.product)}{label && <div className="muted">{label}</div>}</div>
@@ -100,7 +102,9 @@ export default function OrderItems({ order, canRefund, onChange, formatMoney, cu
           </tr>;
         })}</tbody>
       </table>
-      {viewIndex !== null && <OrderItemViewer order={order} initialIndex={viewIndex} onClose={() => setViewIndex(null)} formatMoney={formatMoney} />}
+      </div>
+      {viewIndex !== null && <OrderItemViewer order={order} index={viewIndex} onClose={() => setViewIndex(null)} formatMoney={formatMoney} />}
+      </div>
       {choiceIndex !== null && <div className="modal-backdrop" onClick={() => setChoiceIndex(null)}>
         <ModalSurface className="modal" role="dialog" aria-modal="true" aria-labelledby="replace-or-refund-title" onClick={event => event.stopPropagation()}>
           <div className="modal-header"><div id="replace-or-refund-title" className="modal-title">{t("orders.replaceOrRefund")}</div><button type="button" className="ghost-btn" onClick={() => setChoiceIndex(null)}>{t("close")}</button></div>

@@ -1,29 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { Order, OrderItem } from "../types/api";
 import { useI18n } from "../context/I18nContext";
 import { unitLabel } from "../utils/productUnits";
 
-export default function OrderItemViewer({ order, initialIndex, onClose, formatMoney }: { order: Order; initialIndex: number; onClose: () => void; formatMoney: (amount: number) => string }) {
-  const [index, setIndex] = useState(initialIndex);
-  const dialog = useRef<HTMLDialogElement>(null);
+export default function OrderItemViewer({ order, index, onClose, formatMoney }: { order: Order; index: number; onClose: () => void; formatMoney: (amount: number) => string }) {
   const { lang, t } = useI18n();
   const copy = (en: string, ar: string) => lang === "ar" ? ar : en;
-  useEffect(() => { dialog.current?.showModal(); }, []);
   const item = order.items[index];
   const product = typeof item?.product === "object" ? item.product : null;
   const variant = product?.variants?.find(value => value._id === item.variantId);
   const images = variant?.images?.length ? variant.images : product?.images || [];
   const name = (entry: OrderItem) => typeof entry.product === "object" ? entry.product?.name || t("orders.unknownProduct") : t("orders.unknownProduct");
   const attributes = Object.keys(item?.variantAttributes || {}).length ? item.variantAttributes : variant?.attributes;
-  return createPortal(<dialog ref={dialog} className="order-item-viewer" aria-labelledby="order-item-viewer-title" onCancel={event => { event.preventDefault(); onClose(); }}>
-    <div className="modal-header"><h2 id="order-item-viewer-title">{copy("Ordered item details", "تفاصيل المنتج المطلوب")}</h2><button autoFocus type="button" className="ghost-btn" onClick={onClose}>{t("close")}</button></div>
-    <div className="order-item-viewer-grid" dir="ltr">
-      <nav className="order-item-viewer-list" aria-label={t("orders.items")}>
-        {order.items.map((entry, position) => <button key={position} type="button" className={position === index ? "primary" : "ghost-btn"} aria-pressed={position === index} onClick={() => setIndex(position)}>
-          {name(entry)}<small style={{ display: "block" }}>{entry.quantity} {unitLabel(entry, lang === "ar")}{entry.variantId ? ` · ${Object.values(entry.variantAttributes || {}).join(" / ") || entry.variantId}` : ""}</small>
-        </button>)}
-      </nav>
+  return <aside className="order-item-viewer" aria-label={copy("Ordered item details", "تفاصيل المنتج المطلوب")} dir={lang === "ar" ? "rtl" : "ltr"}>
+    <div className="modal-header"><h3>{copy("Ordered item details", "تفاصيل المنتج المطلوب")}</h3><button type="button" className="ghost-btn" aria-label={t("close")} onClick={onClose}>×</button></div>
       {item && <section dir={lang === "ar" ? "rtl" : "ltr"} style={{ minWidth: 0 }}>
         <h3>{name(item)}</h3>
         <div className="order-item-viewer-images">{images.map(image => <img key={image.url} src={image.url} alt={name(item)} />)}</div>
@@ -41,6 +30,5 @@ export default function OrderItemViewer({ order, initialIndex, onClose, formatMo
         {!product && <p className="muted">{copy("This product is no longer available. Original order quantities and prices are shown.", "المنتج لم يعد متاحاً. يتم عرض كميات وأسعار الطلب الأصلية.")}</p>}
         <p className="muted">{copy("Images and description reflect the current catalog.", "الصور والوصف من الكتالوج الحالي.")}</p>
       </section>}
-    </div>
-  </dialog>, document.body);
+  </aside>;
 }

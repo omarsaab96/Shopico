@@ -194,4 +194,4 @@ The admin **Restock requests** page requires `restocks:view`. Users also granted
 
 Grant the new permissions through user permission management after deploying the backend, admin and mobile changes. Existing accounts keep their permissions until explicitly updated.
 
-In admin order details, click an item row or picture (or focus the row and press Enter) to open the item viewer. The left list switches between ordered items. Quantity, unit and price come from the order; product images and descriptions reflect the current catalog.
+In admin order details, click an item row or picture (or focus the row and press Enter) to show item details beside the existing table in an equal-width split. Select another table row to switch items; close the details with × to restore the full-width table. Quantity, unit and price come from the order; product images and descriptions reflect the current catalog.

@@ -4691,13 +4691,16 @@ input[type="range"]::-moz-range-thumb {
 
 .order-item-clickable { cursor: pointer; }
 .order-item-clickable:hover, .order-item-clickable:focus-visible { background: var(--gray-100); outline: 2px solid var(--primary, #ff7a1f); outline-offset: -2px; }
-.order-item-viewer { width: min(1050px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid var(--gray-300); border-radius: 20px; padding: 24px; background: var(--bg-card); color: var(--text-primary); }
-.order-item-viewer::backdrop { background: rgba(0,0,0,.6); }
-.order-item-viewer-grid { display: grid; grid-template-columns: minmax(180px, 30%) minmax(0, 1fr); gap: 24px; }
-.order-item-viewer-list { display: flex; flex-direction: column; gap: 8px; max-height: 65vh; overflow: auto; }
-.order-item-viewer-list button { text-align: start; white-space: normal; }
+.order-items-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; direction: ltr; }
+.order-items-layout.is-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.order-items-table { min-width: 0; overflow-x: auto; }
+.order-items-table .table { width: 100%; }
+.order-item-clickable.is-selected { background: var(--gray-100); outline: 2px solid var(--orange-500); outline-offset: -2px; }
+.order-item-viewer { min-width: 0; max-height: 70vh; overflow: auto; overflow-wrap: anywhere; border: 1px solid var(--gray-300); border-radius: 16px; padding: 20px; background: var(--bg-card); color: var(--text-primary); }
+.order-item-viewer .modal-header { align-items: flex-start; gap: 12px; }
+.order-item-viewer .modal-header h3 { margin: 0; }
 .order-item-viewer-images { display: flex; flex-wrap: wrap; gap: 12px; }
 .order-item-viewer-images img { width: 180px; height: 180px; max-width: 100%; object-fit: contain; border-radius: 12px; }
 .order-item-viewer dt { font-weight: 600; }
 .order-item-viewer dd { margin: 4px 0 16px; }
-@media (max-width: 600px) { .order-item-viewer-grid { grid-template-columns: minmax(100px, 35%) minmax(0, 1fr); gap: 12px; } .order-item-viewer { padding: 14px; } }
+@media (max-width: 600px) { .order-items-layout { gap: 10px; } .order-item-viewer { padding: 12px; } }
