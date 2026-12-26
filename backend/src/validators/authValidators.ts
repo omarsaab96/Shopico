@@ -60,3 +60,11 @@ export const verifyEmailOtpSchema = z.object({
 export const deleteProfileSchema = z.object({
   password: z.string().min(6),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+});
+export const resetPasswordSchema = forgotPasswordSchema.extend({
+  otp: z.string().regex(/^\d{6}$/, "OTP must be 6 digits"),
+  password: z.string().min(6).max(72),
+});

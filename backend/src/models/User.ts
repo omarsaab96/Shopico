@@ -15,6 +15,10 @@ export interface IUser extends Document {
   password?: string | null;
   passwordSetupToken?: string | null;
   passwordSetupExpires?: Date | null;
+  passwordResetOtpHash?: string | null;
+  passwordResetExpires?: Date | null;
+  passwordResetSentAt?: Date | null;
+  passwordResetAttempts?: number;
   emailVerified: boolean;
   emailVerificationOtpHash?: string | null;
   emailVerificationOtpExpires?: Date | null;
@@ -48,6 +52,10 @@ const UserSchema = new Schema<IUser>(
     password: { type: String, required: false, default: null },
     passwordSetupToken: { type: String, required: false, default: null, index: true },
     passwordSetupExpires: { type: Date, required: false, default: null },
+    passwordResetOtpHash: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
+    passwordResetSentAt: { type: Date, select: false },
+    passwordResetAttempts: { type: Number, select: false },
     emailVerified: { type: Boolean, default: false },
     emailVerificationOtpHash: { type: String, required: false, default: null, select: false },
     emailVerificationOtpExpires: { type: Date, required: false, default: null, select: false },

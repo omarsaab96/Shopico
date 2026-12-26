@@ -91,7 +91,7 @@ api.interceptors.response.use(
   async error => {
     const url = String(error.config?.url || "");
     const original = error.config;
-    const isAuth = ["/auth/login", "/auth/register", "/auth/set-password", "/auth/password-status", "/auth/logout", "/auth/refresh"].some(path => url.includes(path));
+    const isAuth = ["/auth/forgot-password", "/auth/reset-password", "/auth/login", "/auth/register", "/auth/set-password", "/auth/password-status", "/auth/logout", "/auth/refresh"].some(path => url.includes(path));
     if (error.response?.status === 401 && original && !isAuth && original._sessionEpoch !== sessionEpoch) throw new SessionChangedError("Session changed");
     if (error.response?.status === 401 && original && !original._retry && !isAuth) {
       if (AppState.currentState !== "active") return Promise.reject(error);

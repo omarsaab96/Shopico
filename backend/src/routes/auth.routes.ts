@@ -1,3 +1,6 @@
+import rateLimit from "express-rate-limit";
+import { forgotPasswordSchema, resetPasswordSchema } from "../validators/authValidators";
+import { requestPasswordReset, resetPassword } from "../services/passwordResetService";
 import { getMyReferralCode } from "../services/referralService";
 import { Router } from "express";
 import { changeMyPassword, deleteMe, login, me, passwordStatus, refresh, register, sendEmailOtp, setPassword, updateMe, verifyEmailOtp } from "../controllers/authController";
@@ -10,6 +13,18 @@ import { NotificationDevice } from "../models/Notification";
 
 const router = Router();
 
+const createResetLimiter = () => rateLimit({ windowMs: 15 * 60000, limit: 20, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, message: "Too many reset requests. Please try again later." } });
+router.post("/forgot-password", createResetLimiter(), catchAsync(async (req, res) => {
+  const { email } = forgotPasswordSchema.parse(req.body);
+  await requestPasswordReset(email);
+  sendSuccess(res, null, "If this email exists, a reset code has been sent");
+}));
+router.post("/reset-password", createResetLimiter(), catchAsync(async (req, res) => {
+  const { email, otp, password } = resetPasswordSchema.parse(req.body);
+  await resetPassword(email, otp, password);
+  sendSuccess(res, null, "Password reset successfully");
+}));
 router.post("/register", register);
 router.post("/login", login);
 router.post("/password-status", passwordStatus);
