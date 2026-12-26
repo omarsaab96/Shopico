@@ -21,6 +21,7 @@ export default function Login() {
   const params = useLocalSearchParams<{ email?: string; setupToken?: string }>();
   const [setupCode, setSetupCode] = useState(params.setupToken || "");
   const [loggingIn, setLoggingIn] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
   const [email, setEmail] = useState(params.email || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -88,6 +89,7 @@ export default function Login() {
   };
 
   const submit = async () => {
+    if (loggingIn || sendingReset) return;
     setLoggingIn(true);
     try {
       await login(normalizeEmail(email), password);
@@ -146,9 +148,27 @@ export default function Login() {
     }
   };
 
-  const goToForgotPass = () => {
-    router.push("/auth/forgot");
-  }
+  const goToForgotPass = async () => {
+    if (loggingIn || sendingReset) return;
+    const normalizedEmail = normalizeEmail(email);
+    if (!isValidEmail(normalizedEmail)) {
+      setError(t("invalidEmail"));
+      return;
+    }
+    setSendingReset(true);
+    setError("");
+    try {
+      await api.post("/auth/forgot-password", { email: normalizedEmail }, { timeout: 20000 });
+      setPassword("");
+      router.push({ pathname: "/email-verification", params: {
+        mode: "password-reset", email: normalizedEmail, sentAt: String(Date.now()),
+      } });
+    } catch (err: any) {
+      setError(err.response?.data?.message || t("resetFailed"));
+    } finally {
+      setSendingReset(false);
+    }
+  };
 
   const renderBackdrop = useCallback(
     (props: any) => <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} />,
@@ -265,8 +285,11 @@ export default function Login() {
                 {error ? <Text style={styles.error}>{error}</Text> : null}
 
                 {step === "password" &&
-                  <TouchableOpacity onPress={goToForgotPass}>
-                    <Text style={styles.link}>{t("forgotPassword")}</Text>
+                  <TouchableOpacity onPress={goToForgotPass} disabled={loggingIn || sendingReset}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={styles.link}>{t("forgotPassword")}</Text>
+                      {sendingReset && <ActivityIndicator size="small" color={palette.accent} />}
+                    </View>
                   </TouchableOpacity>
                 }
               </View>
@@ -274,7 +297,7 @@ export default function Login() {
 
             <View style={{ gap: 10 }}>
               {step === "email" && (
-                <TouchableOpacity style={styles.cta} disabled={loggingIn} onPress={checkEmail}>
+                <TouchableOpacity style={styles.cta} disabled={loggingIn || sendingReset} onPress={checkEmail}>
                   <Text style={styles.ctaText}>
                     {loggingIn ? t("loggingIn") : (t("continue") ?? "Continue")}
                   </Text>
@@ -282,7 +305,7 @@ export default function Login() {
                 </TouchableOpacity>
               )}
               {step === "password" && (
-                <TouchableOpacity style={styles.cta} onPress={submit}>
+                <TouchableOpacity style={styles.cta} disabled={loggingIn || sendingReset} onPress={submit}>
                   <Text style={styles.ctaText}>
                     {loggingIn ? t("loggingIn") : t("login")}
                   </Text>
@@ -291,7 +314,7 @@ export default function Login() {
               )}
 
               {step === "setPassword" && (
-                <TouchableOpacity style={styles.cta} disabled={loggingIn} onPress={setInitialPassword}>
+                <TouchableOpacity style={styles.cta} disabled={loggingIn || sendingReset} onPress={setInitialPassword}>
                   <Text style={styles.ctaText}>
                     {loggingIn ? t("loggingIn") : (t("setPassword") ?? "Set password")}
                   </Text>
@@ -314,7 +337,7 @@ export default function Login() {
                 <View style={{ flex: 1, height: 1, backgroundColor: palette.border }}></View>
               </View>
 
-              <TouchableOpacity style={styles.secondaryCta} onPress={continueAsGuest} disabled={loggingIn}>
+              <TouchableOpacity style={styles.secondaryCta} onPress={continueAsGuest} disabled={loggingIn || sendingReset}>
                 <Text style={styles.secondaryCtaText}>{t("continueAsGuest") ?? "Continue as guest"}</Text>
               </TouchableOpacity>
             </View>

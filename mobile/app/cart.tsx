@@ -14,7 +14,7 @@ import { roundAmount } from "../lib/productUnits";
 import { Link } from "expo-router";
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { View, StyleSheet, Pressable, TouchableOpacity, Image, FlatList, RefreshControl, ActivityIndicator, Animated, useWindowDimensions, KeyboardAvoidingView, Platform, Alert } from "react-native";
+import { View, StyleSheet, Pressable, TouchableOpacity, Image, FlatList, RefreshControl, ActivityIndicator, Animated, useWindowDimensions, Alert } from "react-native";
 import { ScrollView as GestureScrollView } from "react-native-gesture-handler";
 import { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetFooter, BottomSheetView } from "@gorhom/bottom-sheet";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
@@ -214,10 +214,8 @@ function CartScreen() {
   const autoApplyDisabledRef = useRef(false);
   const successAnim = useRef(new Animated.Value(0)).current;
   const successContentAnim = useRef(new Animated.Value(0)).current;
-  const footerPaddingAnim = useRef(new Animated.Value(0)).current;
   const [contentHeight, setContentHeight] = useState(0);
   const [successHeight, setSuccessHeight] = useState(0);
-  const [footerHeight, setFooterHeight] = useState(0);
   const successLottieRef = useRef<LottieView>(null);
   const couponScrollRef = useRef<any>(null);
   const pendingCouponScrollToEnd = useRef(false);
@@ -287,13 +285,6 @@ function CartScreen() {
   useEffect(() => {
     cartItemsLengthRef.current = items.length;
   }, [items.length]);
-
-  useEffect(() => {
-    if (!checkoutSuccess) {
-      footerPaddingAnim.setValue(footerHeight + 14);
-    }
-  }, [checkoutSuccess, footerHeight, footerPaddingAnim]);
-
 
   useEffect(() => {
     AsyncStorage.getItem("cart-remove-skip").then((val) => setSkipConfirm(val === "true"));
@@ -422,7 +413,7 @@ function CartScreen() {
       setHideFooter(false);
 
       successContentAnim.setValue(0);
-      footerPaddingAnim.setValue(footerHeight + 14);
+
       Animated.sequence([
         Animated.parallel([
           Animated.timing(contentAnim, {
@@ -444,11 +435,6 @@ function CartScreen() {
             toValue: 0,
             duration: 250,
             useNativeDriver: true,
-          }),
-          Animated.timing(footerPaddingAnim, {
-            toValue: 0,
-            duration: 420,
-            useNativeDriver: false,
           }),
           Animated.timing(successContentAnim, {
             toValue: 1,
@@ -486,7 +472,6 @@ function CartScreen() {
       paymentAnim.setValue(1);
       successAnim.setValue(0);
       successContentAnim.setValue(0);
-      footerPaddingAnim.setValue(footerHeight + 14);
     }
   }, [checkoutSuccess, contentAnim, footerAnim, addressAnim, paymentAnim, successAnim, successContentAnim]);
 
@@ -596,7 +581,6 @@ function CartScreen() {
     paymentAnim.setValue(1);
     successAnim.setValue(0);
     successContentAnim.setValue(0);
-    footerPaddingAnim.setValue(footerHeight + 14);
     AsyncStorage.setItem("last-payment-method", "WALLET").catch(() => { });
     loadSettings();
     loadBranch();
@@ -1015,7 +999,6 @@ function CartScreen() {
     paymentAnim.setValue(1);
     successAnim.setValue(0);
     successContentAnim.setValue(0);
-    footerPaddingAnim.setValue(footerHeight + 14);
   };
 
   const customFooter = (props: any) => {
@@ -1023,7 +1006,6 @@ function CartScreen() {
     return (
       <BottomSheetFooter {...props}>
         <Animated.View
-          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
           style={{
             paddingHorizontal: 16,
             paddingVertical: 12,
@@ -1311,16 +1293,15 @@ function CartScreen() {
         backgroundStyle={{ backgroundColor: palette.card, borderRadius: 20 }}
         handleIndicatorStyle={{ backgroundColor: palette.muted }}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
-        >
+          {/* Keep the last preference above the measured, fixed checkout footer. */}
           <BottomSheetScrollView
             showsVerticalScrollIndicator={false}
             style={{ flex: 1 }}
-            contentContainerStyle={{ paddingBottom: 0 }}
+            enableFooterMarginAdjustment={!hideFooter && !shamCashPayment}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 24 }}
           >
-            <Animated.View style={{ paddingBottom: shamCashPayment ? 24 : footerPaddingAnim }}>
+            <View>
               {!showSuccessContent && shamCashPayment && (
                 <ShamCashPaymentStep amount={shamCashPayment.amount} currency={shamCashPayment.currency}
                   busy={submitting} error={checkoutError}
@@ -1810,9 +1791,8 @@ function CartScreen() {
                   </Animated.View>
                 </Animated.View>
               )}
-            </Animated.View>
+            </View>
           </BottomSheetScrollView>
-        </KeyboardAvoidingView>
       </BottomSheetModal>
     </>
   );
