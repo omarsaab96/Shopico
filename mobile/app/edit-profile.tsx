@@ -161,8 +161,18 @@ export default function EditProfile() {
   return (
     <>
       <Screen>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={insets.top + 15}
+        >
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+          >
             <View style={styles.header}>
               <TouchableOpacity
                 style={styles.backButton}
@@ -393,7 +403,7 @@ const createStyles = (palette: any, insets: any, isRTL: boolean, isDark: boolean
     content: {
       flexGrow: 1,
       gap: 20,
-      paddingBottom: insets.bottom + 10,
+      paddingBottom: insets.bottom + 24,
     },
     header: { flexDirection: "row", alignItems: "center", gap: 10 },
     backButton: { width: 42, height: 42, borderRadius: 14, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
